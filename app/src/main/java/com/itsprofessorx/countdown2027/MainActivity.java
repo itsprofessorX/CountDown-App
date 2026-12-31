@@ -10,6 +10,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -57,8 +58,9 @@ import java.util.Map;
  * animated refresh button, and zero external dependencies.
  */
 public final class MainActivity extends Activity {
-    private static final String PREFS = "countdown_2027_amoled";
+    private static final String PREFS = "countdown_2028_amoled";
     private static final String KEY_TZ_IST = "tz_ist";
+    private static final int REQ_POST_NOTIF = 1028;
 
     // Full AMOLED Palette
     private static final int AMOLED_BLACK = Color.BLACK;
@@ -99,6 +101,12 @@ public final class MainActivity extends Activity {
     private View liveDot;
     private ObjectAnimator livePulseAnim;
     private ImageView refreshIcon;
+    private ImageView bellHeaderIcon;
+    private LinearLayout notifToggleRow;
+    private ImageView notifRowIcon;
+    private TextView notifRowTitle;
+    private TextView notifRowSub;
+    private TextView notifRowPill;
     private TextView currentDateView;
     private TextView currentTimeView;
     private TextView tzIstBtn;
@@ -260,6 +268,18 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         rLp.rightMargin = dp(8);
         bar.addView(refreshBtn, rLp);
+
+        // Festival notification bell button
+        FrameLayout bellBtn = iconCircleButton(R.drawable.ic_bell_off, "Festival alerts");
+        bellHeaderIcon = (ImageView) bellBtn.getChildAt(0);
+        bellBtn.setOnClickListener(v -> toggleNotifications());
+        bellBtn.setOnLongClickListener(v -> {
+            sendTestNotif();
+            return true;
+        });
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        bLp.rightMargin = dp(8);
+        bar.addView(bellBtn, bLp);
 
         // Minimal Share button (tap copies, long-press opens Share Sheet)
         FrameLayout shareBtn = iconCircleButton(R.drawable.ic_copy, "Share countdown");
@@ -587,6 +607,54 @@ public final class MainActivity extends Activity {
         card.addView(upcomingList, listLp);
 
         upcomingToggle.setOnClickListener(v -> toggleUpcoming());
+
+        // Festival notification toggle row
+        notifToggleRow = new LinearLayout(this);
+        notifToggleRow.setOrientation(LinearLayout.HORIZONTAL);
+        notifToggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        notifToggleRow.setPadding(dp(12), dp(11), dp(12), dp(11));
+        notifToggleRow.setBackground(cardDrawable(dp(11), SURFACE_ALT, BORDER));
+
+        notifRowIcon = new ImageView(this);
+        notifRowIcon.setImageResource(R.drawable.ic_bell_off);
+        LinearLayout.LayoutParams nIcLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        nIcLp.rightMargin = dp(10);
+        notifToggleRow.addView(notifRowIcon, nIcLp);
+
+        LinearLayout nTextCol = new LinearLayout(this);
+        nTextCol.setOrientation(LinearLayout.VERTICAL);
+
+        notifRowTitle = new TextView(this);
+        notifRowTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        notifRowTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        nTextCol.addView(notifRowTitle);
+
+        notifRowSub = new TextView(this);
+        notifRowSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        notifRowSub.setTextColor(TEXT_MUTED);
+        notifRowSub.setPadding(0, dp(1), 0, 0);
+        nTextCol.addView(notifRowSub);
+
+        notifToggleRow.addView(nTextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        notifRowPill = new TextView(this);
+        notifRowPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        notifRowPill.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        notifRowPill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        notifToggleRow.addView(notifRowPill);
+
+        LinearLayout.LayoutParams ntLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ntLp.topMargin = dp(10);
+        card.addView(notifToggleRow, ntLp);
+
+        notifToggleRow.setOnClickListener(v -> toggleNotifications());
+        notifToggleRow.setOnLongClickListener(v -> {
+            sendTestNotif();
+            return true;
+        });
+
+        syncNotificationUI();
         return card;
     }
 
@@ -709,12 +777,12 @@ public final class MainActivity extends Activity {
     private void updateCountdown() {
         ZoneId localZone = ZoneId.systemDefault();
         ZonedDateTime now = ZonedDateTime.now(localZone);
-        ZonedDateTime start2026 = LocalDateTime.of(2026, 1, 1, 0, 0, 0).atZone(localZone);
-        ZonedDateTime target2027 = LocalDateTime.of(2027, 1, 1, 0, 0, 0).atZone(localZone);
+        ZonedDateTime startYear = LocalDateTime.of(2027, 1, 1, 0, 0, 0).atZone(localZone);
+        ZonedDateTime targetYear = LocalDateTime.of(2028, 1, 1, 0, 0, 0).atZone(localZone);
 
-        long totalMs = Math.max(1L, target2027.toInstant().toEpochMilli() - start2026.toInstant().toEpochMilli());
-        long diffMs = Math.max(0L, target2027.toInstant().toEpochMilli() - now.toInstant().toEpochMilli());
-        long elapsedMs = Math.max(0L, Math.min(totalMs, now.toInstant().toEpochMilli() - start2026.toInstant().toEpochMilli()));
+        long totalMs = Math.max(1L, targetYear.toInstant().toEpochMilli() - startYear.toInstant().toEpochMilli());
+        long diffMs = Math.max(0L, targetYear.toInstant().toEpochMilli() - now.toInstant().toEpochMilli());
+        long elapsedMs = Math.max(0L, Math.min(totalMs, now.toInstant().toEpochMilli() - startYear.toInstant().toEpochMilli()));
 
         double pctDone = (elapsedMs * 100.0) / totalMs;
         double pctLeft = 100.0 - pctDone;
@@ -726,7 +794,7 @@ public final class MainActivity extends Activity {
             yearRing.setProgress(1f, true);
             heroDaysLabel.setText(R.string.happy_new_year);
             heroDaysLabel.setTextColor(AMBER);
-            animateText("days", heroDaysView, "2027");
+            animateText("days", heroDaysView, "2028");
             heroDaysView.setTextColor(AMBER);
             heroClockView.setText("00 : 00 : 00");
             heroClockView.setTextColor(GREEN);
@@ -756,10 +824,10 @@ public final class MainActivity extends Activity {
             heroClockView.setTextColor(ACCENT_SOFT);
             heroClockView.setText(String.format(Locale.US, "%02d : %02d : %02d", hours, minutes, seconds));
             heroPctView.setText(String.format(Locale.US, "%.4f%% LEFT", pctLeft));
-            heroSubMsg.setText(formatHumanTime(days, hours, minutes, seconds) + " until 2027");
+            heroSubMsg.setText(formatHumanTime(days, hours, minutes, seconds) + " until 2028");
 
             statVals[0].setText(String.valueOf(days / 7L));
-            statVals[1].setText(String.valueOf(countWeekendsLeft(now.toLocalDate(), LocalDate.of(2027, 1, 1))));
+            statVals[1].setText(String.valueOf(countWeekendsLeft(now.toLocalDate(), LocalDate.of(2028, 1, 1))));
             statVals[2].setText(NumberFormat.getIntegerInstance(Locale.US).format(diffMs / 3_600_000L));
         }
 
@@ -768,7 +836,7 @@ public final class MainActivity extends Activity {
         long wMinutes = (elapsedMs / 60_000L) % 60L;
         long wSeconds = (elapsedMs / 1000L) % 60L;
         elapsedDigitsView.setText(String.format(Locale.US, "%02dd %02dh %02dm %02ds", wDays, wHours, wMinutes, wSeconds));
-        elapsedMsgView.setText(formatHumanTime(wDays, wHours, wMinutes, wSeconds) + " passed in 2026");
+        elapsedMsgView.setText(formatHumanTime(wDays, wHours, wMinutes, wSeconds) + " passed in 2027");
 
         LocalDate todayIST = FestivalData.todayIST();
         if (!todayIST.equals(lastFestivalDate)) {
@@ -948,16 +1016,91 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void toggleNotifications() {
+        notifToggleRow.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        boolean currentlyOn = FestivalNotifier.isEnabled(this);
+        if (currentlyOn) {
+            FestivalNotifier.setEnabled(this, false);
+            syncNotificationUI();
+            Toast.makeText(this, R.string.toast_notif_off, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !FestivalNotifier.hasPermission(this)) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIF);
+            return;
+        }
+
+        enableFestivalNotifications();
+    }
+
+    private void enableFestivalNotifications() {
+        FestivalNotifier.setEnabled(this, true);
+        syncNotificationUI();
+        FestivalNotifier.sendTestNotification(this);
+        Toast.makeText(this, R.string.toast_notif_on, Toast.LENGTH_SHORT).show();
+    }
+
+    private void sendTestNotif() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !FestivalNotifier.hasPermission(this)) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIF);
+            return;
+        }
+        FestivalNotifier.sendTestNotification(this);
+        Toast.makeText(this, R.string.toast_notif_test, Toast.LENGTH_SHORT).show();
+    }
+
+    private void syncNotificationUI() {
+        boolean on = FestivalNotifier.isEnabled(this) && FestivalNotifier.hasPermission(this);
+        if (bellHeaderIcon != null) {
+            bellHeaderIcon.setImageResource(on ? R.drawable.ic_bell : R.drawable.ic_bell_off);
+            bellHeaderIcon.setColorFilter(on ? ACCENT : TEXT_MUTED);
+        }
+        if (notifRowIcon != null) {
+            notifRowIcon.setImageResource(on ? R.drawable.ic_bell : R.drawable.ic_bell_off);
+            notifRowIcon.setColorFilter(on ? ACCENT : TEXT_MUTED);
+        }
+        if (notifRowTitle != null) {
+            notifRowTitle.setText(on ? R.string.notif_title_on : R.string.notif_title_off);
+            notifRowTitle.setTextColor(on ? TEXT_PRIMARY : TEXT_SECONDARY);
+        }
+        if (notifRowSub != null) {
+            notifRowSub.setText(on ? R.string.notif_sub_on : R.string.notif_sub_off);
+        }
+        if (notifRowPill != null) {
+            notifRowPill.setText(on ? "ON" : "OFF");
+            notifRowPill.setTextColor(on ? AMOLED_BLACK : TEXT_MUTED);
+            notifRowPill.setBackground(pillDrawable(
+                    on ? ACCENT : AMOLED_BLACK,
+                    on ? ACCENT : BORDER_STRONG,
+                    on ? 0 : 1));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_POST_NOTIF) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                enableFestivalNotifications();
+            } else {
+                FestivalNotifier.setEnabled(this, false);
+                syncNotificationUI();
+                Toast.makeText(this, R.string.toast_notif_denied, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
     private String buildShareText() {
-        return "Countdown 2027: " + heroSubMsg.getText()
-                + " (" + elapsedPctView.getText() + " of 2026 elapsed)";
+        return "Countdown 2028: " + heroSubMsg.getText()
+                + " (" + elapsedPctView.getText() + " of 2027 elapsed)";
     }
 
     private void copySummary() {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("Countdown 2027", buildShareText()));
+                cm.setPrimaryClip(ClipData.newPlainText("Countdown 2028", buildShareText()));
                 Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
