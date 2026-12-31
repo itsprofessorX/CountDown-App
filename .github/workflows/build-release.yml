@@ -1,10 +1,16 @@
 name: Build & Release Android APK
 
 on:
-  push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (optional — defaults to v<versionName> from app/build.gradle.kts)'
+        required: false
+        type: string
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -86,17 +92,31 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 30
 
+      - name: Resolve single release tag
+        id: meta
+        run: |
+          INPUT_TAG="${{ inputs.tag }}"
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            VER=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n 1 | cut -d'"' -f2)
+            TAG="v${VER}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v2.0.{0}', github.run_number) }}
-          name: Countdown 2028 (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v2.0.{0}', github.run_number) }})
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Countdown 2028 (${{ steps.meta.outputs.tag }})
           body: |
             ### Countdown 2028 — Modern Minimalist AMOLED Edition
             - **APK File:** `Countdown-2028-AMOLED.apk`
             - **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)
-            - **Features:** Pure `#000000` AMOLED UI, precision 2028 dial, animated Refresh button, **Festival Notifications** (8:00 AM IST daily alerts), IST/Local switcher, fireworks celebration.
+            - **Features:** Pure `#000000` AMOLED UI, precision 2028 dial, animated Refresh button, **Festival Notifications** (8:00 AM IST daily alerts), in-app auto-updater, IST/Local switcher, fireworks celebration.
             - **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)
           files: ${{ steps.apk.outputs.path }}
+          make_latest: true
           draft: false
           prerelease: false
