@@ -21,6 +21,7 @@ public final class YearRingView extends View {
     private float displayProgress = 0f;
     private float pulsePhase = 0f;
     private boolean celebrateMode = false;
+    private boolean darkMode = true;
     private int accentColor = Color.parseColor("#38BDF8");
     private int accentSoftColor = Color.parseColor("#7DD3FC");
 
@@ -71,6 +72,16 @@ public final class YearRingView extends View {
             pulsePhase = (float) a.getAnimatedValue();
             invalidate();
         });
+    }
+
+    public void setDarkMode(boolean darkMode) {
+        this.darkMode = darkMode;
+        trackPaint.setColor(darkMode ? Color.parseColor("#18181F") : Color.parseColor("#E2E8F0"));
+        tickMinorPaint.setColor(darkMode ? Color.parseColor("#24242C") : Color.parseColor("#CBD5E1"));
+        tickMajorPaint.setColor(darkMode ? Color.parseColor("#52525B") : Color.parseColor("#64748B"));
+        dotCorePaint.setColor(darkMode ? Color.WHITE : Color.parseColor("#0F172A"));
+        rebuildShader();
+        invalidate();
     }
 
     public void setAccentColors(int accent, int accentSoft) {
@@ -134,7 +145,7 @@ public final class YearRingView extends View {
         float cy = h * 0.5f;
         int[] colors = celebrateMode
                 ? new int[]{Color.parseColor("#FDE68A"), Color.parseColor("#FBBF24"), Color.parseColor("#34D399"), Color.parseColor("#FDE68A")}
-                : new int[]{accentColor, accentSoftColor, Color.WHITE, accentColor};
+                : new int[]{accentColor, accentSoftColor, darkMode ? Color.WHITE : accentColor, accentColor};
         arcPaint.setShader(new SweepGradient(cx, cy, colors, null));
     }
 

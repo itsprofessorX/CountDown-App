@@ -35,6 +35,12 @@ public final class MinimalProgressBar extends View {
         headPaint.setColor(Color.WHITE);
     }
 
+    public void setDarkMode(boolean darkMode) {
+        trackPaint.setColor(darkMode ? Color.parseColor("#18181F") : Color.parseColor("#E2E8F0"));
+        headPaint.setColor(darkMode ? Color.WHITE : Color.parseColor("#0F172A"));
+        invalidate();
+    }
+
     public void setColors(int startColor, int endColor) {
         this.startColor = startColor;
         this.endColor = endColor;

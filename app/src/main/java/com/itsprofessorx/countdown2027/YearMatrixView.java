@@ -54,6 +54,13 @@ public final class YearMatrixView extends View {
         }
     }
 
+    public void setDarkMode(boolean darkMode) {
+        paintElapsed.setColor(darkMode ? Color.parseColor("#52525B") : Color.parseColor("#94A3B8"));
+        paintFuture.setColor(darkMode ? Color.parseColor("#1A1A22") : Color.parseColor("#E2E8F0"));
+        paintSelected.setColor(darkMode ? Color.WHITE : Color.parseColor("#0F172A"));
+        invalidate();
+    }
+
     public void setAccentColor(int color) {
         paintToday.setColor(color);
         invalidate();
