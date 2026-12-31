@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace = "com.itsprofessorx.countdown2027"
-    compileSdk = 35
+    compileSdk = 38
 
     defaultConfig {
         applicationId = "com.itsprofessorx.countdown2027"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 38
         versionCode = 7
         versionName = "2.2.0"
         resourceConfigurations += listOf("en")

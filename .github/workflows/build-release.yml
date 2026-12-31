@@ -31,7 +31,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK & install API 35
+      - name: Set up Android SDK & install API 38
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -44,7 +44,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           set -o pipefail
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-38" "build-tools;38.0.0" "platform-tools"
 
       - name: Cache signing keystore across builds (prevents "App not installed")
         uses: actions/cache@v4
@@ -119,7 +119,7 @@ jobs:
             echo "### Countdown 2028 ($TAG)"
             echo "- **APK File:** \`Countdown-2028-AMOLED.apk\`"
             echo "- **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)"
-            echo "- **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)"
+            echo "- **Android Support:** Android 8.0 (API 26) through Android 18 (API 38)"
             echo ""
             echo "### What's Changed"
             if [ -n "$PREV_TAG" ]; then

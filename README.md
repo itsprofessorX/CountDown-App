@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/github/v/release/itsprofessorX/CountDown-App?style=flat-square&color=38BDF8&label=Release&logo=github" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Version-2.2.0-A855F7?style=flat-square" alt="Version 2.2.0" />
-  <img src="https://img.shields.io/badge/Android-8.0%20–%2015%20(API%2026–35)-34D399?style=flat-square&logo=android&logoColor=white" alt="Android Support" />
+  <img src="https://img.shields.io/badge/Android-8.0%20–%2018%20(API%2026–38)-34D399?style=flat-square&logo=android&logoColor=white" alt="Android Support" />
   <img src="https://img.shields.io/badge/Theme-AMOLED%20Dark%20%26%20Light-000000?style=flat-square" alt="AMOLED Dark and Light" />
   <img src="https://img.shields.io/badge/Dependencies-Zero-FBBF24?style=flat-square" alt="Zero Dependencies" />
 </p>
@@ -67,7 +67,7 @@ No auto-builds run on push — preventing unwanted or duplicate releases:
 ## Why So Small?
 - **Pure Java 17 + Android Framework SDK** — zero Kotlin stdlib, zero AndroidX/Material/Compose bloat, zero WebView
 - **R8 Full Mode** (`minifyEnabled = true`, `shrinkResources = true`, `crunchPngs = true`)
-- **Vector-only UI & Adaptive `28` Launcher Icon** + Android 13–15 monochrome themed icon
+- **Vector-only UI & Adaptive `28` Launcher Icon** + Android 13–18 monochrome themed icon
 
 ---
 
