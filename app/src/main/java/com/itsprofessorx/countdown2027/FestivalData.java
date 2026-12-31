@@ -164,7 +164,10 @@ public final class FestivalData {
             f("Hornbill Festival (Opening)", "2027-12-01", "Nagaland", false),
             f("Bodhi Day", "2027-12-08", "Buddhist", false),
             f("Hanukkah", "2027-12-24", "Jewish", false),
-            f("Christmas Day", "2027-12-25", "Christian", false)
+            f("Christmas Day", "2027-12-25", "Christian", false),
+
+            // 2028 rollover
+            f("New Year's Day 2028", "2028-01-01", "International", false)
     };
 
     private static Festival f(String name, String isoDate, String region, boolean tentative) {
