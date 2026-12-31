@@ -108,18 +108,25 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          CHANGELOG=""
+          if [ -n "$PREV_TAG" ]; then
+            CHANGELOG=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\`)" || true)
+          fi
+          if [ -z "$CHANGELOG" ]; then
+            CHANGELOG=$(git log -n 20 --no-merges --pretty=format:"- %s (\`%h\`)" || true)
+          fi
           {
-            echo "### Countdown 2028 — Modern Minimalist AMOLED Edition"
+            echo "### Countdown 2028 ($TAG)"
             echo "- **APK File:** \`Countdown-2028-AMOLED.apk\`"
             echo "- **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)"
             echo "- **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)"
             echo ""
-            echo "### What's Changed (Commit History)"
+            echo "### What's Changed"
             if [ -n "$PREV_TAG" ]; then
-              git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\`)"
-            else
-              git log -n 20 --pretty=format:"- %s (\`%h\`)"
+              echo "_Changes since \`${PREV_TAG}\`:_"
+              echo ""
             fi
+            echo "$CHANGELOG"
             echo ""
           } > release_notes.md
           cat release_notes.md
