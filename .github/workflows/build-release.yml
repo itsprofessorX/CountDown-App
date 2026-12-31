@@ -1,4 +1,4 @@
-name: Build & Release Android APK
+name: Release APK (Publish to Releases)
 
 on:
   workflow_dispatch:
@@ -16,12 +16,14 @@ permissions:
   contents: write
 
 jobs:
-  build-release:
+  release-apk:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout full commit history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -39,30 +41,25 @@ jobs:
             echo "ERROR: sdkmanager not found under $SDK_ROOT/cmdline-tools"
             exit 1
           fi
-          echo "Using sdkmanager: $SDKMANAGER"
           set +o pipefail
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           set -o pipefail
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Cache signing keystore across builds (prevents "App not installed")
-        id: cache-ks
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: countdown2028-debug-keystore-v1
 
       - name: Decode release keystore (optional)
-        id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.jks"
             echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Using persistent cached keystore at ~/.android/debug.keystore for seamless in-app updates."
             mkdir -p ~/.android
             if [ ! -f ~/.android/debug.keystore ]; then
               keytool -genkeypair -v -keystore ~/.android/debug.keystore \
@@ -70,7 +67,6 @@ jobs:
                 -keyalg RSA -keysize 2048 -validity 10000 \
                 -dname "CN=Countdown 2028,O=ProFessor,C=IN"
             fi
-            echo "signed=cached" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Gradle 8.10.2
@@ -99,14 +95,7 @@ jobs:
           echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
           echo "Built APK: $OUT ($SIZE / $BYTES bytes)"
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Countdown-2028-AMOLED-APK
-          path: ${{ steps.apk.outputs.path }}
-          retention-days: 30
-
-      - name: Resolve single release tag
+      - name: Resolve tag & build commit changelog
         id: meta
         run: |
           INPUT_TAG="${{ inputs.tag }}"
@@ -117,19 +106,37 @@ jobs:
             TAG="v${VER}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Release tag: $TAG"
+
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          {
+            echo "### Countdown 2028 — Modern Minimalist AMOLED Edition"
+            echo "- **APK File:** \`Countdown-2028-AMOLED.apk\`"
+            echo "- **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)"
+            echo "- **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)"
+            echo ""
+            echo "### What's Changed (Commit History)"
+            if [ -n "$PREV_TAG" ]; then
+              git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\`)"
+            else
+              git log -n 20 --pretty=format:"- %s (\`%h\`)"
+            fi
+            echo ""
+          } > release_notes.md
+          cat release_notes.md
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Countdown-2028-AMOLED-Release-APK
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 30
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Countdown 2028 (${{ steps.meta.outputs.tag }})
-          body: |
-            ### Countdown 2028 — Modern Minimalist AMOLED Edition
-            - **APK File:** `Countdown-2028-AMOLED.apk`
-            - **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)
-            - **Features:** Pure `#000000` AMOLED UI, precision 2028 dial, animated Refresh button, **Festival Notifications** (8:00 AM IST daily alerts), in-app auto-updater, IST/Local switcher, fireworks celebration.
-            - **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)
+          body_path: release_notes.md
           files: ${{ steps.apk.outputs.path }}
           make_latest: true
           draft: false
