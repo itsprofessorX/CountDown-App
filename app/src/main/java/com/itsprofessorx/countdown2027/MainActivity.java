@@ -562,26 +562,35 @@ public final class MainActivity extends Activity {
         heroSubMsg.setPadding(dp(8), dp(6), dp(8), 0);
         wrap.addView(heroSubMsg);
 
-        // Daily quote pill (tap to shuffle)
-        currentQuote = Quotes.forDate(LocalDate.now());
+        // Daily live quote (bigger & bold, tap to fetch a new quote from free API)
+        currentQuote = Quotes.getCachedOrDefault(this);
         quoteView = new TextView(this);
         quoteView.setText("\"" + currentQuote + "\"");
-        quoteView.setTextColor(TEXT_MUTED);
-        quoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        quoteView.setTypeface(Typeface.create("sans-serif", Typeface.ITALIC));
+        quoteView.setTextColor(Color.parseColor("#E4E4E7"));
+        quoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        quoteView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        quoteView.setLineSpacing(dp(3), 1f);
         quoteView.setGravity(Gravity.CENTER);
-        quoteView.setPadding(dp(12), dp(8), dp(12), dp(2));
+        quoteView.setPadding(dp(14), dp(12), dp(14), dp(4));
         quoteView.setOnClickListener(v -> {
             TickFeedback.tap(v);
-            currentQuote = Quotes.randomDifferent(currentQuote);
-            quoteView.animate().alpha(0f).setDuration(140L).withEndAction(() -> {
-                quoteView.setText("\"" + currentQuote + "\"");
-                quoteView.animate().alpha(1f).setDuration(220L).start();
-            }).start();
+            quoteView.animate().alpha(0.45f).setDuration(140L).start();
+            Quotes.fetchLiveQuote(this, true, this::setQuoteAnimated);
         });
         wrap.addView(quoteView);
 
+        Quotes.fetchDailyIfNeeded(this, this::setQuoteAnimated);
+
         return wrap;
+    }
+
+    private void setQuoteAnimated(String nextQuote) {
+        if (quoteView == null || nextQuote == null || nextQuote.isEmpty()) return;
+        currentQuote = nextQuote;
+        quoteView.animate().alpha(0f).setDuration(140L).withEndAction(() -> {
+            quoteView.setText("\"" + currentQuote + "\"");
+            quoteView.animate().alpha(1f).setDuration(240L).start();
+        }).start();
     }
 
     private View buildQuickActionsRow() {
@@ -945,6 +954,92 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void showDeleteMilestoneDialog(MilestoneStore.Milestone m, long diff) {
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        sheet.setPadding(pad, dp(20), pad, dp(16));
+        sheet.setBackground(cardDrawable(dp(20), SURFACE, BORDER_STRONG));
+
+        TextView label = new TextView(this);
+        label.setText("MILESTONE");
+        label.setTextColor(TEXT_MUTED);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        label.setLetterSpacing(0.18f);
+        sheet.addView(label);
+
+        TextView title = new TextView(this);
+        title.setText(m.title);
+        title.setTextColor(TEXT_PRIMARY);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setPadding(0, dp(4), 0, dp(4));
+        sheet.addView(title);
+
+        String status = diff == 0 ? "Today" : (diff > 0 ? diff + " days left" : Math.abs(diff) + " days ago");
+        TextView info = new TextView(this);
+        info.setText(m.date.format(FEST_HERO_FMT) + "  ·  " + status);
+        info.setTextColor(TEXT_SECONDARY);
+        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        info.setPadding(dp(14), dp(10), dp(14), dp(10));
+        info.setBackground(cardDrawable(dp(12), SURFACE_ALT, BORDER));
+        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        iLp.topMargin = dp(10);
+        sheet.addView(info, iLp);
+
+        TextView prompt = new TextView(this);
+        prompt.setText("Remove this milestone from your list?");
+        prompt.setTextColor(TEXT_MUTED);
+        prompt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        prompt.setPadding(0, dp(12), 0, dp(16));
+        sheet.addView(prompt);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        TextView keepBtn = new TextView(this);
+        keepBtn.setText("Keep");
+        keepBtn.setTextColor(TEXT_SECONDARY);
+        keepBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        keepBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        keepBtn.setGravity(Gravity.CENTER);
+        keepBtn.setPadding(0, dp(12), 0, dp(12));
+        keepBtn.setBackground(pillDrawable(AMOLED_BLACK, BORDER_STRONG, 1));
+        LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        kLp.rightMargin = dp(8);
+        btnRow.addView(keepBtn, kLp);
+
+        int danger = Color.parseColor("#FB7185");
+        TextView delBtn = new TextView(this);
+        delBtn.setText("Delete");
+        delBtn.setTextColor(AMOLED_BLACK);
+        delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        delBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        delBtn.setGravity(Gravity.CENTER);
+        delBtn.setPadding(0, dp(12), 0, dp(12));
+        delBtn.setBackground(pillDrawable(danger, danger, 0));
+        btnRow.addView(delBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sheet.addView(btnRow);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setView(sheet)
+                .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+        keepBtn.setOnClickListener(v -> dialog.dismiss());
+        delBtn.setOnClickListener(v -> {
+            TickFeedback.tap(v);
+            MilestoneStore.remove(this, m.id);
+            renderMilestones();
+            dialog.dismiss();
+            Toast.makeText(this, "Milestone deleted", Toast.LENGTH_SHORT).show();
+        });
+        dialog.show();
+    }
+
     private void renderMilestones() {
         milestoneContainer.removeAllViews();
         List<MilestoneStore.Milestone> items = MilestoneStore.load(this);
@@ -967,14 +1062,7 @@ public final class MainActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
             row.setBackground(cardDrawable(dp(10), SURFACE_ALT, BORDER));
-            row.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(m.title)
-                    .setMessage("Remove this milestone?")
-                    .setNegativeButton("Keep", null)
-                    .setPositiveButton("Delete", (d, w) -> {
-                        MilestoneStore.remove(this, m.id);
-                        renderMilestones();
-                    }).show());
+            row.setOnClickListener(v -> showDeleteMilestoneDialog(m, diff));
 
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);

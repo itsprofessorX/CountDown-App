@@ -126,7 +126,7 @@ public final class ShareCardGenerator {
             p.setTypeface(Typeface.create("sans-serif", Typeface.ITALIC));
             p.setColor(Color.parseColor("#D4D4D8"));
             p.setTextSize(36f);
-            canvas.drawText("\"" + Quotes.forDate(LocalDate.now()) + "\"", cx, 1340f, p);
+            canvas.drawText("\"" + Quotes.getCachedOrDefault(activity) + "\"", cx, 1340f, p);
 
             // Next festival pill
             List<FestivalData.UpcomingFestival> upcoming = FestivalData.getUpcoming(FestivalData.todayIST());
