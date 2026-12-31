@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, String> lastValues = new HashMap<>();
     private final List<View> entranceViews = new ArrayList<>();
-    private final List<View> accentDots = new ArrayList<>();
+    private final List<FrameLayout> accentDots = new ArrayList<>();
 
     // UI references
     private LinearLayout contentColumn;
@@ -413,19 +413,33 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < ThemePalette.THEMES.length; i++) {
             final int idx = i;
             ThemePalette.Theme t = ThemePalette.THEMES[i];
-            View dot = new View(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(18), dp(18));
-            lp.rightMargin = dp(9);
-            dot.setContentDescription(t.name + " accent");
-            dot.setOnClickListener(v -> {
+            int outerSize = dp(26);
+            int innerSize = dp(16);
+
+            FrameLayout ring = new FrameLayout(this);
+            LinearLayout.LayoutParams outerLp = new LinearLayout.LayoutParams(outerSize, outerSize);
+            outerLp.rightMargin = dp(6);
+            ring.setContentDescription(t.name + " accent");
+
+            View inner = new View(this);
+            GradientDrawable innerBg = new GradientDrawable();
+            innerBg.setShape(GradientDrawable.OVAL);
+            innerBg.setColor(t.accent);
+            inner.setBackground(innerBg);
+
+            FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(innerSize, innerSize);
+            innerLp.gravity = Gravity.CENTER;
+            ring.addView(inner, innerLp);
+
+            ring.setOnClickListener(v -> {
                 TickFeedback.tap(v);
                 ThemePalette.setIndex(this, idx);
                 theme = ThemePalette.current(this);
                 applyAccentTheme();
                 CountdownWidgetProvider.refreshAll(this);
             });
-            row.addView(dot, lp);
-            accentDots.add(dot);
+            row.addView(ring, outerLp);
+            accentDots.add(ring);
         }
         return row;
     }
@@ -433,17 +447,17 @@ public final class MainActivity extends Activity {
     private void syncAccentDots() {
         int active = ThemePalette.getIndex(this);
         for (int i = 0; i < accentDots.size(); i++) {
-            View dot = accentDots.get(i);
+            FrameLayout ring = accentDots.get(i);
             ThemePalette.Theme t = ThemePalette.THEMES[i];
-            GradientDrawable gd = new GradientDrawable();
-            gd.setShape(GradientDrawable.OVAL);
-            gd.setColor(t.accent);
             if (i == active) {
-                gd.setStroke(dp(2), Color.WHITE);
+                GradientDrawable outerRing = new GradientDrawable();
+                outerRing.setShape(GradientDrawable.OVAL);
+                outerRing.setColor(Color.TRANSPARENT);
+                outerRing.setStroke(Math.max(2, dp(1.5f)), t.accent == Color.parseColor("#F4F4F5") ? Color.WHITE : t.accent);
+                ring.setBackground(outerRing);
+            } else {
+                ring.setBackground(null);
             }
-            dot.setBackground(gd);
-            dot.setScaleX(i == active ? 1.15f : 0.92f);
-            dot.setScaleY(i == active ? 1.15f : 0.92f);
         }
     }
 
@@ -814,34 +828,121 @@ public final class MainActivity extends Activity {
     }
 
     private void showAddMilestoneDialog() {
-        final EditText input = new EditText(this);
-        input.setHint("e.g. Birthday, Exam, Trip");
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.GRAY);
-        int pad = dp(18);
-        FrameLayout wrap = new FrameLayout(this);
-        wrap.setPadding(pad, dp(8), pad, 0);
-        wrap.addView(input);
+        final LocalDate[] selectedDate = {LocalDate.now().plusDays(30)};
 
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("New Milestone")
-                .setView(wrap)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Pick Date", (d, w) -> {
-                    String title = input.getText().toString().trim();
-                    if (title.isEmpty()) {
-                        Toast.makeText(this, "Enter a name first", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    Calendar cal = Calendar.getInstance();
-                    new DatePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert,
-                            (picker, y, m, day) -> {
-                                MilestoneStore.add(this, title, LocalDate.of(y, m + 1, day));
-                                renderMilestones();
-                                Toast.makeText(this, "Milestone added", Toast.LENGTH_SHORT).show();
-                            },
-                            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
-                }).show();
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        sheet.setPadding(pad, dp(20), pad, dp(16));
+        sheet.setBackground(cardDrawable(dp(20), SURFACE, BORDER_STRONG));
+
+        TextView heading = new TextView(this);
+        heading.setText("New Milestone");
+        heading.setTextColor(TEXT_PRIMARY);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        sheet.addView(heading);
+
+        TextView sub = new TextView(this);
+        sub.setText("Track a birthday, trip, exam, or goal");
+        sub.setTextColor(TEXT_MUTED);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        sub.setPadding(0, dp(3), 0, dp(14));
+        sheet.addView(sub);
+
+        // Sleek AMOLED rounded pill input bar
+        final EditText input = new EditText(this);
+        input.setHint("Enter milestone name…");
+        input.setTextColor(TEXT_PRIMARY);
+        input.setHintTextColor(TEXT_MUTED);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        input.setSingleLine(true);
+        input.setPadding(dp(16), dp(13), dp(16), dp(13));
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setShape(GradientDrawable.RECTANGLE);
+        inputBg.setCornerRadius(dp(14));
+        inputBg.setColor(Color.parseColor("#13131A"));
+        inputBg.setStroke(Math.max(1, dp(1)), theme.accent);
+        input.setBackground(inputBg);
+        sheet.addView(input, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Interactive Date Selector Pill
+        final TextView datePill = new TextView(this);
+        datePill.setText("Date  ·  " + selectedDate[0].format(FEST_HERO_FMT));
+        datePill.setTextColor(TEXT_PRIMARY);
+        datePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        datePill.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL));
+        datePill.setPadding(dp(16), dp(13), dp(16), dp(13));
+        datePill.setBackground(cardDrawable(dp(14), SURFACE_ALT, BORDER_STRONG));
+        LinearLayout.LayoutParams dpLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dpLp.topMargin = dp(10);
+        sheet.addView(datePill, dpLp);
+
+        datePill.setOnClickListener(v -> {
+            TickFeedback.tap(v);
+            LocalDate cur = selectedDate[0];
+            new DatePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert,
+                    (picker, y, m, day) -> {
+                        selectedDate[0] = LocalDate.of(y, m + 1, day);
+                        datePill.setText("Date  ·  " + selectedDate[0].format(FEST_HERO_FMT));
+                    },
+                    cur.getYear(), cur.getMonthValue() - 1, cur.getDayOfMonth()).show();
+        });
+
+        // Action Buttons Row
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = dp(16);
+        sheet.addView(btnRow, brLp);
+
+        TextView cancelBtn = new TextView(this);
+        cancelBtn.setText("Cancel");
+        cancelBtn.setTextColor(TEXT_SECONDARY);
+        cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        cancelBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        cancelBtn.setGravity(Gravity.CENTER);
+        cancelBtn.setPadding(0, dp(12), 0, dp(12));
+        cancelBtn.setBackground(pillDrawable(AMOLED_BLACK, BORDER_STRONG, 1));
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cLp.rightMargin = dp(8);
+        btnRow.addView(cancelBtn, cLp);
+
+        TextView saveBtn = new TextView(this);
+        saveBtn.setText("Save");
+        saveBtn.setTextColor(AMOLED_BLACK);
+        saveBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        saveBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        saveBtn.setGravity(Gravity.CENTER);
+        saveBtn.setPadding(0, dp(12), 0, dp(12));
+        saveBtn.setBackground(pillDrawable(theme.accent, theme.accent, 0));
+        btnRow.addView(saveBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setView(sheet)
+                .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        cancelBtn.setOnClickListener(v -> dialog.dismiss());
+        saveBtn.setOnClickListener(v -> {
+            String title = input.getText().toString().trim();
+            if (title.isEmpty()) {
+                Toast.makeText(this, "Enter a milestone name", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            TickFeedback.tap(v);
+            MilestoneStore.add(this, title, selectedDate[0]);
+            renderMilestones();
+            dialog.dismiss();
+            Toast.makeText(this, "Milestone added", Toast.LENGTH_SHORT).show();
+        });
+
+        dialog.show();
     }
 
     private void renderMilestones() {
