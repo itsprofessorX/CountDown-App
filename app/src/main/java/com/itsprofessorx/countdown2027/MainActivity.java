@@ -161,6 +161,9 @@ public final class MainActivity extends Activity {
     private TextView matrixTitle;
     private YearMatrixView yearMatrix;
     private TextView matrixLegend;
+    private LinearLayout matrixInfoBox;
+    private TextView matrixInfoDate;
+    private TextView matrixInfoBadge;
     private TextView matrixCaption;
 
     // Milestones Card
@@ -357,7 +360,7 @@ public final class MainActivity extends Activity {
         liveRow.addView(liveDot, dLp);
 
         liveText = new TextView(this);
-        liveText.setText("2028  ·  LIVE");
+        liveText.setText(R.string.eyebrow_live);
         liveText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         liveText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         liveText.setLetterSpacing(0.18f);
@@ -366,12 +369,11 @@ public final class MainActivity extends Activity {
 
         headlineTitle = new TextView(this);
         headlineTitle.setText(R.string.title_brand);
-        headlineTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f);
+        headlineTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19.5f);
         headlineTitle.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         headlineTitle.setLetterSpacing(-0.03f);
         headlineTitle.setSingleLine(true);
-        headlineTitle.setEllipsize(TextUtils.TruncateAt.END);
-        headlineTitle.setPadding(0, dp(2), 0, 0);
+        headlineTitle.setPadding(0, dp(2), dp(6), 0);
         headlineTitle.post(this::applyHeadlineGradient);
         titleCol.addView(headlineTitle);
 
@@ -388,16 +390,16 @@ public final class MainActivity extends Activity {
             configureWindow();
             applyTheme();
         });
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        tLp.rightMargin = dp(6);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        tLp.rightMargin = dp(5);
         bar.addView(themeBtn, tLp);
 
         // Refresh
         refreshBtn = iconCircleButton(R.drawable.ic_refresh, "Refresh");
         refreshIcon = (ImageView) refreshBtn.getChildAt(0);
         refreshBtn.setOnClickListener(v -> performRefresh());
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        rLp.rightMargin = dp(6);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        rLp.rightMargin = dp(5);
         bar.addView(refreshBtn, rLp);
 
         // Bell Notifications
@@ -408,8 +410,8 @@ public final class MainActivity extends Activity {
             sendTestNotif();
             return true;
         });
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        bLp.rightMargin = dp(6);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        bLp.rightMargin = dp(5);
         bar.addView(bellBtn, bLp);
 
         // Share
@@ -420,7 +422,7 @@ public final class MainActivity extends Activity {
             ShareCardGenerator.shareStoryCard(this);
             return true;
         });
-        bar.addView(shareBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        bar.addView(shareBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
 
         return bar;
     }
@@ -879,18 +881,57 @@ public final class MainActivity extends Activity {
         yearMatrix = new YearMatrixView(this);
         yearMatrix.setToday(FestivalData.todayIST());
         yearMatrix.setOnDaySelectedListener((date, fest) -> {
-            String text = date.format(FEST_HERO_FMT) + (fest != null ? "  ·  " + fest : "");
-            matrixCaption.setText(text);
-            matrixCaption.setTextColor(fest != null ? (darkMode ? AMBER : Color.parseColor("#B45309")) : cTextSecondary);
+            boolean hasFest = fest != null;
+            int gold = darkMode ? AMBER : Color.parseColor("#B45309");
+            matrixInfoBox.setBackground(cardDrawable(
+                    dp(12),
+                    hasFest ? (darkMode ? Color.argb(24, 251, 191, 36) : Color.parseColor("#FFFBEB")) : cSurfaceAlt,
+                    hasFest ? Color.argb(120, 251, 191, 36) : cBorder));
+            matrixInfoDate.setText(date.format(FEST_HERO_FMT));
+            matrixInfoDate.setTextColor(cTextPrimary);
+            matrixInfoBadge.setText(hasFest ? "FESTIVAL" : "DAY " + date.getDayOfYear() + " / 365");
+            matrixInfoBadge.setTextColor(hasFest ? gold : cTextMuted);
+            matrixCaption.setText(hasFest ? fest : "No major festival listed on this date");
+            matrixCaption.setTextColor(hasFest ? gold : cTextSecondary);
+            matrixCaption.setTypeface(Typeface.create("sans-serif", hasFest ? Typeface.BOLD : Typeface.NORMAL));
         });
         matrixCard.addView(yearMatrix, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // Sleek bottom festival info box inside the dots card
+        matrixInfoBox = new LinearLayout(this);
+        matrixInfoBox.setOrientation(LinearLayout.VERTICAL);
+        matrixInfoBox.setPadding(dp(13), dp(11), dp(13), dp(11));
+
+        LinearLayout infoTop = new LinearLayout(this);
+        infoTop.setOrientation(LinearLayout.HORIZONTAL);
+        infoTop.setGravity(Gravity.CENTER_VERTICAL);
+
+        matrixInfoDate = new TextView(this);
+        matrixInfoDate.setText("Tap any dot above");
+        matrixInfoDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        matrixInfoDate.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        infoTop.addView(matrixInfoDate, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        matrixInfoBadge = new TextView(this);
+        matrixInfoBadge.setText("2027");
+        matrixInfoBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        matrixInfoBadge.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        matrixInfoBadge.setLetterSpacing(0.12f);
+        infoTop.addView(matrixInfoBadge);
+        matrixInfoBox.addView(infoTop);
+
         matrixCaption = new TextView(this);
-        matrixCaption.setText("Tap any dot to inspect its date & festival");
-        matrixCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        matrixCaption.setPadding(0, dp(8), 0, 0);
-        matrixCard.addView(matrixCaption);
+        matrixCaption.setText("Inspect date & all-religion festivals");
+        matrixCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        matrixCaption.setLineSpacing(dp(2), 1f);
+        matrixCaption.setPadding(0, dp(4), 0, 0);
+        matrixInfoBox.addView(matrixCaption);
+
+        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ibLp.topMargin = dp(10);
+        matrixCard.addView(matrixInfoBox, ibLp);
         return matrixCard;
     }
 
@@ -1439,7 +1480,10 @@ public final class MainActivity extends Activity {
         matrixTitle.setTextColor(cTextMuted);
         yearMatrix.setDarkMode(darkMode);
         yearMatrix.setAccentColor(accent);
-        matrixCaption.setTextColor(cTextMuted);
+        matrixInfoBox.setBackground(cardDrawable(dp(12), cSurfaceAlt, cBorder));
+        matrixInfoDate.setTextColor(cTextPrimary);
+        matrixInfoBadge.setTextColor(cTextMuted);
+        matrixCaption.setTextColor(cTextSecondary);
         updateMatrixLegend();
 
         // Milestones Card
