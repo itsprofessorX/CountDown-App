@@ -28,7 +28,7 @@
     <string name="toast_notif_test">Test notification sent</string>
     <string name="footer_update">Update</string>
     <string name="footer_github">GitHub</string>
-    <string name="github_url">https://github.com/itsprofessorX/CountDown</string>
+    <string name="github_url">https://github.com/itsprofessorX/CountDown-App</string>
     <string name="toast_checking_update">Checking for updates…</string>
     <string name="toast_up_to_date">Already on latest version</string>
     <string name="toast_update_failed">Could not check for updates</string>

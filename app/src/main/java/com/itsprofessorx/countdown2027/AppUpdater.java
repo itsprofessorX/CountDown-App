@@ -29,9 +29,9 @@ import java.net.URL;
  */
 public final class AppUpdater {
     private static final String LATEST_API =
-            "https://api.github.com/repos/itsprofessorX/CountDown/releases/latest";
+            "https://api.github.com/repos/itsprofessorX/CountDown-App/releases/latest";
     private static final String RELEASES_PAGE =
-            "https://github.com/itsprofessorX/CountDown/releases/latest";
+            "https://github.com/itsprofessorX/CountDown-App/releases/latest";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public static void checkForUpdate(Activity activity, boolean manual) {
