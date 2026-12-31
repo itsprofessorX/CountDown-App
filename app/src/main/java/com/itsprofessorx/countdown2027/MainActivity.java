@@ -5,6 +5,8 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -23,14 +25,15 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -45,23 +48,24 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Countdown 2027 — Modern Minimalist Full-AMOLED Edition.
- * Pure #000000 canvas, Swiss-inspired precision dial, hairline cards,
- * animated refresh button, and zero external dependencies.
+ * Countdown 2028 — Modern Minimalist Full-AMOLED Edition (v3.0).
+ * Responsive across compact phones, tall screens, foldables, and tablets.
+ * Pure #000000 AMOLED with 8 integrated features and zero external dependencies.
  */
 public final class MainActivity extends Activity {
     private static final String PREFS = "countdown_2028_amoled";
     private static final String KEY_TZ_IST = "tz_ist";
     private static final int REQ_POST_NOTIF = 1028;
 
-    // Full AMOLED Palette
     private static final int AMOLED_BLACK = Color.BLACK;
     private static final int SURFACE = Color.parseColor("#0B0B0F");
     private static final int SURFACE_ALT = Color.parseColor("#111117");
@@ -70,8 +74,6 @@ public final class MainActivity extends Activity {
     private static final int TEXT_PRIMARY = Color.WHITE;
     private static final int TEXT_SECONDARY = Color.parseColor("#A1A1AA");
     private static final int TEXT_MUTED = Color.parseColor("#5C5C66");
-    private static final int ACCENT = Color.parseColor("#38BDF8");
-    private static final int ACCENT_SOFT = Color.parseColor("#7DD3FC");
     private static final int GREEN = Color.parseColor("#34D399");
     private static final int AMBER = Color.parseColor("#FBBF24");
 
@@ -85,15 +87,19 @@ public final class MainActivity extends Activity {
             DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US);
 
     private SharedPreferences prefs;
+    private ThemePalette.Theme theme;
     private boolean useIST = true;
     private boolean upcomingOpen = false;
     private boolean fireworksLaunched = false;
     private LocalDate lastFestivalDate = null;
+    private int lastMinute = -1;
     private float refreshSpinDeg = 0f;
+    private String currentQuote = "";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, String> lastValues = new HashMap<>();
     private final List<View> entranceViews = new ArrayList<>();
+    private final List<View> accentDots = new ArrayList<>();
 
     // UI references
     private LinearLayout contentColumn;
@@ -101,11 +107,6 @@ public final class MainActivity extends Activity {
     private ObjectAnimator livePulseAnim;
     private ImageView refreshIcon;
     private ImageView bellHeaderIcon;
-    private LinearLayout notifToggleRow;
-    private ImageView notifRowIcon;
-    private TextView notifRowTitle;
-    private TextView notifRowSub;
-    private TextView notifRowPill;
     private TextView currentDateView;
     private TextView currentTimeView;
     private TextView tzIstBtn;
@@ -117,6 +118,11 @@ public final class MainActivity extends Activity {
     private TextView heroClockView;
     private TextView heroPctView;
     private TextView heroSubMsg;
+    private TextView quoteView;
+
+    private ImageView soundIcon;
+    private TextView soundLabel;
+    private LinearLayout soundPill;
 
     private final LinearLayout[] statCards = new LinearLayout[3];
     private final TextView[] statVals = new TextView[3];
@@ -126,11 +132,22 @@ public final class MainActivity extends Activity {
     private MinimalProgressBar elapsedBar;
     private TextView elapsedMsgView;
 
+    private YearMatrixView yearMatrix;
+    private TextView matrixCaption;
+
+    private LinearLayout milestoneContainer;
+
     private LinearLayout festivalHero;
     private LinearLayout upcomingToggle;
     private TextView upcomingToggleLabel;
     private ImageView upcomingChevron;
     private LinearLayout upcomingList;
+
+    private LinearLayout notifToggleRow;
+    private ImageView notifRowIcon;
+    private TextView notifRowTitle;
+    private TextView notifRowSub;
+    private TextView notifRowPill;
 
     private ConfettiOverlayView confettiOverlay;
 
@@ -147,10 +164,13 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         useIST = prefs.getBoolean(KEY_TZ_IST, true);
+        theme = ThemePalette.current(this);
 
         configureAmoledWindow();
         buildUI();
+        applyAccentTheme();
         updateAll();
+        renderMilestones();
         playEntrance();
         AppUpdater.checkForUpdate(this, false);
     }
@@ -170,6 +190,12 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private int computeContentWidthPx() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int maxCol = dp(600);
+        return Math.min(dm.widthPixels, maxCol);
+    }
+
     private void buildUI() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(AMOLED_BLACK);
@@ -180,29 +206,41 @@ public final class MainActivity extends Activity {
         scroll.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         scroll.setClipToPadding(false);
 
+        FrameLayout centerWrap = new FrameLayout(this);
+        centerWrap.setBackgroundColor(AMOLED_BLACK);
+
         contentColumn = new LinearLayout(this);
         contentColumn.setOrientation(LinearLayout.VERTICAL);
-        int side = dp(20);
-        contentColumn.setPadding(side, dp(24), side, dp(36));
+        int side = dp(18);
+        contentColumn.setPadding(side, dp(22), side, dp(34));
+
+        FrameLayout.LayoutParams colLp = new FrameLayout.LayoutParams(
+                computeContentWidthPx(), ViewGroup.LayoutParams.WRAP_CONTENT);
+        colLp.gravity = Gravity.CENTER_HORIZONTAL;
+        centerWrap.addView(contentColumn, colLp);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int top = insets.getSystemWindowInsetTop();
             int bottom = insets.getSystemWindowInsetBottom();
             int left = insets.getSystemWindowInsetLeft();
             int right = insets.getSystemWindowInsetRight();
-            contentColumn.setPadding(side + left, top + dp(16), side + right, bottom + dp(30));
+            contentColumn.setPadding(side + left, top + dp(14), side + right, bottom + dp(28));
             return insets;
         });
 
         addBlock(buildTopBar(), dp(12));
-        addBlock(buildClockStrip(), dp(18));
-        addBlock(buildHeroDial(), dp(18));
+        addBlock(buildClockStrip(), dp(12));
+        addBlock(buildAccentPickerRow(), dp(10));
+        addBlock(buildHeroDial(), dp(12));
+        addBlock(buildQuickActionsRow(), dp(14));
         addBlock(buildStatRow(), dp(14));
         addBlock(buildElapsedCard(), dp(14));
-        addBlock(buildFestivalCard(), dp(20));
+        addBlock(buildMatrixCard(), dp(14));
+        addBlock(buildMilestonesCard(), dp(14));
+        addBlock(buildFestivalCard(), dp(18));
         addBlock(buildFooter(), 0);
 
-        scroll.addView(contentColumn, new FrameLayout.LayoutParams(
+        scroll.addView(centerWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, matchParent());
 
@@ -244,7 +282,7 @@ public final class MainActivity extends Activity {
         TextView liveText = new TextView(this);
         liveText.setText(R.string.eyebrow_live);
         liveText.setTextColor(TEXT_MUTED);
-        liveText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        liveText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         liveText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         liveText.setLetterSpacing(0.18f);
         liveRow.addView(liveText);
@@ -253,23 +291,25 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.title_brand);
         title.setTextColor(TEXT_PRIMARY);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
         title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         title.setLetterSpacing(-0.03f);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(2), 0, 0);
         titleCol.addView(title);
 
         bar.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Animated Refresh button
-        FrameLayout refreshBtn = iconCircleButton(R.drawable.ic_refresh, "Refresh countdown");
+        // Animated Refresh
+        FrameLayout refreshBtn = iconCircleButton(R.drawable.ic_refresh, "Refresh");
         refreshIcon = (ImageView) refreshBtn.getChildAt(0);
         refreshBtn.setOnClickListener(v -> performRefresh());
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        rLp.rightMargin = dp(8);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        rLp.rightMargin = dp(7);
         bar.addView(refreshBtn, rLp);
 
-        // Festival notification bell button
+        // Bell Notifications Toggle
         FrameLayout bellBtn = iconCircleButton(R.drawable.ic_bell_off, "Festival alerts");
         bellHeaderIcon = (ImageView) bellBtn.getChildAt(0);
         bellBtn.setOnClickListener(v -> toggleNotifications());
@@ -277,18 +317,18 @@ public final class MainActivity extends Activity {
             sendTestNotif();
             return true;
         });
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        bLp.rightMargin = dp(8);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        bLp.rightMargin = dp(7);
         bar.addView(bellBtn, bLp);
 
-        // Minimal Share button (tap copies, long-press opens Share Sheet)
-        FrameLayout shareBtn = iconCircleButton(R.drawable.ic_copy, "Share countdown");
+        // Share button (tap = 9:16 Story Card, long-press = copy summary)
+        FrameLayout shareBtn = iconCircleButton(R.drawable.ic_copy, "Share");
         shareBtn.setOnClickListener(v -> copySummary());
         shareBtn.setOnLongClickListener(v -> {
-            openShareSheet();
+            ShareCardGenerator.shareStoryCard(this);
             return true;
         });
-        bar.addView(shareBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        bar.addView(shareBtn, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         return bar;
     }
@@ -301,7 +341,7 @@ public final class MainActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setImageResource(iconRes);
         iv.setColorFilter(TEXT_PRIMARY);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(18), dp(18));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(17), dp(17));
         lp.gravity = Gravity.CENTER;
         wrap.addView(iv, lp);
         return wrap;
@@ -319,7 +359,7 @@ public final class MainActivity extends Activity {
 
         currentDateView = new TextView(this);
         currentDateView.setTextColor(TEXT_PRIMARY);
-        currentDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        currentDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         currentDateView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         currentDateView.setSingleLine(true);
         currentDateView.setEllipsize(TextUtils.TruncateAt.END);
@@ -335,7 +375,6 @@ public final class MainActivity extends Activity {
 
         strip.addView(dateCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Minimal IST / LOCAL switcher
         LinearLayout tzWrap = new LinearLayout(this);
         tzWrap.setOrientation(LinearLayout.HORIZONTAL);
         tzWrap.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -351,16 +390,71 @@ public final class MainActivity extends Activity {
         return strip;
     }
 
+    private View buildAccentPickerRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(4), dp(2), dp(4), dp(2));
+
+        TextView label = new TextView(this);
+        label.setText("ACCENT");
+        label.setTextColor(TEXT_MUTED);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        label.setLetterSpacing(0.16f);
+        LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lblLp.rightMargin = dp(10);
+        row.addView(label, lblLp);
+
+        accentDots.clear();
+        for (int i = 0; i < ThemePalette.THEMES.length; i++) {
+            final int idx = i;
+            ThemePalette.Theme t = ThemePalette.THEMES[i];
+            View dot = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            lp.rightMargin = dp(9);
+            dot.setContentDescription(t.name + " accent");
+            dot.setOnClickListener(v -> {
+                TickFeedback.tap(v);
+                ThemePalette.setIndex(this, idx);
+                theme = ThemePalette.current(this);
+                applyAccentTheme();
+                CountdownWidgetProvider.refreshAll(this);
+            });
+            row.addView(dot, lp);
+            accentDots.add(dot);
+        }
+        return row;
+    }
+
+    private void syncAccentDots() {
+        int active = ThemePalette.getIndex(this);
+        for (int i = 0; i < accentDots.size(); i++) {
+            View dot = accentDots.get(i);
+            ThemePalette.Theme t = ThemePalette.THEMES[i];
+            GradientDrawable gd = new GradientDrawable();
+            gd.setShape(GradientDrawable.OVAL);
+            gd.setColor(t.accent);
+            if (i == active) {
+                gd.setStroke(dp(2), Color.WHITE);
+            }
+            dot.setBackground(gd);
+            dot.setScaleX(i == active ? 1.15f : 0.92f);
+            dot.setScaleY(i == active ? 1.15f : 0.92f);
+        }
+    }
+
     private TextView buildTzBtn(String text, boolean isIst) {
         TextView btn = new TextView(this);
         btn.setText(text);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         btn.setLetterSpacing(0.08f);
-        btn.setPadding(dp(11), dp(5), dp(11), dp(5));
+        btn.setPadding(dp(10), dp(5), dp(10), dp(5));
         btn.setOnClickListener(v -> {
             if (useIST == isIst) return;
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            TickFeedback.tap(v);
             useIST = isIst;
             prefs.edit().putBoolean(KEY_TZ_IST, useIST).apply();
             syncTzButtons();
@@ -370,7 +464,7 @@ public final class MainActivity extends Activity {
     }
 
     private void syncTzButtons() {
-        GradientDrawable active = pillDrawable(TEXT_PRIMARY, TEXT_PRIMARY, 0);
+        GradientDrawable active = pillDrawable(theme.accent, theme.accent, 0);
         tzIstBtn.setBackground(useIST ? active : null);
         tzIstBtn.setTextColor(useIST ? AMOLED_BLACK : TEXT_MUTED);
         tzLocalBtn.setBackground(!useIST ? active : null);
@@ -381,12 +475,15 @@ public final class MainActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setGravity(Gravity.CENTER_HORIZONTAL);
-        wrap.setPadding(0, dp(4), 0, dp(4));
 
-        int dialSize = dp(268);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int contentW = computeContentWidthPx() - dp(36);
+        int dialSize = Math.max(dp(208), Math.min(contentW - dp(24), dp(274)));
+        float daysSp = Math.max(42f, Math.min(62f, (dialSize / dm.density) * 0.225f));
+
         FrameLayout dialBox = new FrameLayout(this);
         dialBox.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            TickFeedback.tap(v);
             yearRing.replaySweep();
             confettiOverlay.launch(2600L);
         });
@@ -401,7 +498,7 @@ public final class MainActivity extends Activity {
         heroDaysLabel = new TextView(this);
         heroDaysLabel.setText(R.string.label_days_left);
         heroDaysLabel.setTextColor(TEXT_MUTED);
-        heroDaysLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        heroDaysLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         heroDaysLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         heroDaysLabel.setLetterSpacing(0.20f);
         center.addView(heroDaysLabel);
@@ -409,7 +506,7 @@ public final class MainActivity extends Activity {
         heroDaysView = new TextView(this);
         heroDaysView.setText("00");
         heroDaysView.setTextColor(TEXT_PRIMARY);
-        heroDaysView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 62f);
+        heroDaysView.setTextSize(TypedValue.COMPLEX_UNIT_SP, daysSp);
         heroDaysView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         heroDaysView.setFontFeatureSettings("tnum");
         heroDaysView.setLetterSpacing(-0.04f);
@@ -418,22 +515,21 @@ public final class MainActivity extends Activity {
 
         heroClockView = new TextView(this);
         heroClockView.setText("00 : 00 : 00");
-        heroClockView.setTextColor(ACCENT_SOFT);
-        heroClockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        heroClockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(13f, Math.min(16f, daysSp * 0.26f)));
         heroClockView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         heroClockView.setFontFeatureSettings("tnum");
         heroClockView.setLetterSpacing(0.06f);
-        heroClockView.setPadding(0, dp(4), 0, 0);
+        heroClockView.setPadding(0, dp(3), 0, 0);
         center.addView(heroClockView);
 
         heroPctView = new TextView(this);
         heroPctView.setText("0.0000% LEFT");
         heroPctView.setTextColor(TEXT_SECONDARY);
-        heroPctView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        heroPctView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         heroPctView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL));
         heroPctView.setFontFeatureSettings("tnum");
-        heroPctView.setLetterSpacing(0.08f);
-        heroPctView.setPadding(0, dp(8), 0, 0);
+        heroPctView.setLetterSpacing(0.07f);
+        heroPctView.setPadding(0, dp(6), 0, 0);
         center.addView(heroPctView);
 
         FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(
@@ -445,12 +541,103 @@ public final class MainActivity extends Activity {
 
         heroSubMsg = new TextView(this);
         heroSubMsg.setTextColor(TEXT_SECONDARY);
-        heroSubMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        heroSubMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         heroSubMsg.setGravity(Gravity.CENTER);
-        heroSubMsg.setPadding(dp(12), dp(8), dp(12), 0);
+        heroSubMsg.setPadding(dp(8), dp(6), dp(8), 0);
         wrap.addView(heroSubMsg);
 
+        // Daily quote pill (tap to shuffle)
+        currentQuote = Quotes.forDate(LocalDate.now());
+        quoteView = new TextView(this);
+        quoteView.setText("\"" + currentQuote + "\"");
+        quoteView.setTextColor(TEXT_MUTED);
+        quoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        quoteView.setTypeface(Typeface.create("sans-serif", Typeface.ITALIC));
+        quoteView.setGravity(Gravity.CENTER);
+        quoteView.setPadding(dp(12), dp(8), dp(12), dp(2));
+        quoteView.setOnClickListener(v -> {
+            TickFeedback.tap(v);
+            currentQuote = Quotes.randomDifferent(currentQuote);
+            quoteView.animate().alpha(0f).setDuration(140L).withEndAction(() -> {
+                quoteView.setText("\"" + currentQuote + "\"");
+                quoteView.animate().alpha(1f).setDuration(220L).start();
+            }).start();
+        });
+        wrap.addView(quoteView);
+
         return wrap;
+    }
+
+    private View buildQuickActionsRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+
+        // Zen Desk Clock
+        LinearLayout zenPill = quickPill(R.drawable.ic_zen, "Zen Clock");
+        zenPill.setOnClickListener(v -> {
+            TickFeedback.tap(v);
+            startActivity(new Intent(this, ZenClockActivity.class));
+        });
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp1.rightMargin = dp(8);
+        row.addView(zenPill, lp1);
+
+        // 9:16 Story Card Share
+        LinearLayout storyPill = quickPill(R.drawable.ic_copy, "Story Card");
+        storyPill.setOnClickListener(v -> {
+            TickFeedback.tap(v);
+            ShareCardGenerator.shareStoryCard(this);
+        });
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.rightMargin = dp(8);
+        row.addView(storyPill, lp2);
+
+        // Haptic / Tick Sound Toggle
+        soundPill = quickPill(R.drawable.ic_volume_off, "Sound");
+        soundIcon = (ImageView) soundPill.getChildAt(0);
+        soundLabel = (TextView) soundPill.getChildAt(1);
+        soundPill.setOnClickListener(v -> {
+            boolean next = !TickFeedback.isSoundEnabled(this);
+            TickFeedback.setSoundEnabled(this, next);
+            syncSoundPill();
+            TickFeedback.tap(v);
+        });
+        row.addView(soundPill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        syncSoundPill();
+
+        return row;
+    }
+
+    private LinearLayout quickPill(int iconRes, String text) {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(8), dp(10), dp(8), dp(10));
+        pill.setBackground(cardDrawable(dp(12), SURFACE, BORDER));
+
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(iconRes);
+        iv.setColorFilter(TEXT_SECONDARY);
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(14), dp(14));
+        icLp.rightMargin = dp(5);
+        pill.addView(iv, icLp);
+
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(TEXT_SECONDARY);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setSingleLine(true);
+        pill.addView(tv);
+        return pill;
+    }
+
+    private void syncSoundPill() {
+        boolean on = TickFeedback.isSoundEnabled(this);
+        soundIcon.setImageResource(on ? R.drawable.ic_volume : R.drawable.ic_volume_off);
+        soundIcon.setColorFilter(on ? theme.accent : TEXT_MUTED);
+        soundLabel.setText(on ? "Sound On" : "Sound");
+        soundLabel.setTextColor(on ? TEXT_PRIMARY : TEXT_SECONDARY);
     }
 
     private View buildStatRow() {
@@ -462,29 +649,30 @@ public final class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setPadding(dp(8), dp(14), dp(8), dp(14));
+            card.setPadding(dp(6), dp(13), dp(6), dp(13));
             card.setBackground(cardDrawable(dp(16), SURFACE, BORDER));
 
             TextView val = new TextView(this);
             val.setText("0");
             val.setTextColor(TEXT_PRIMARY);
-            val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+            val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
             val.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
             val.setFontFeatureSettings("tnum");
+            val.setSingleLine(true);
             card.addView(val);
 
             TextView lbl = new TextView(this);
             lbl.setText(labels[i]);
             lbl.setTextColor(TEXT_MUTED);
-            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
             lbl.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             lbl.setLetterSpacing(0.14f);
-            lbl.setPadding(0, dp(4), 0, 0);
+            lbl.setPadding(0, dp(3), 0, 0);
             card.addView(lbl);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i < 2) lp.rightMargin = dp(10);
+            if (i < 2) lp.rightMargin = dp(8);
             row.addView(card, lp);
 
             statCards[i] = card;
@@ -496,7 +684,7 @@ public final class MainActivity extends Activity {
     private View buildElapsedCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
         card.setBackground(cardDrawable(dp(18), SURFACE, BORDER));
 
         LinearLayout head = new LinearLayout(this);
@@ -506,14 +694,13 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.label_elapsed);
         title.setTextColor(TEXT_MUTED);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setLetterSpacing(0.16f);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         elapsedPctView = new TextView(this);
         elapsedPctView.setText("0.0000%");
-        elapsedPctView.setTextColor(ACCENT);
         elapsedPctView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         elapsedPctView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         elapsedPctView.setFontFeatureSettings("tnum");
@@ -523,30 +710,213 @@ public final class MainActivity extends Activity {
         elapsedDigitsView = new TextView(this);
         elapsedDigitsView.setText("00d 00h 00m 00s");
         elapsedDigitsView.setTextColor(TEXT_PRIMARY);
-        elapsedDigitsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+        elapsedDigitsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19.5f);
         elapsedDigitsView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         elapsedDigitsView.setFontFeatureSettings("tnum");
-        elapsedDigitsView.setLetterSpacing(-0.02f);
-        elapsedDigitsView.setPadding(0, dp(8), 0, dp(12));
+        elapsedDigitsView.setPadding(0, dp(7), 0, dp(10));
         card.addView(elapsedDigitsView);
 
-        elapsedBar = new MinimalProgressBar(this, ACCENT, TEXT_PRIMARY);
+        elapsedBar = new MinimalProgressBar(this, theme.accent, TEXT_PRIMARY);
         card.addView(elapsedBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(5)));
 
         elapsedMsgView = new TextView(this);
         elapsedMsgView.setTextColor(TEXT_SECONDARY);
-        elapsedMsgView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        elapsedMsgView.setPadding(0, dp(9), 0, 0);
+        elapsedMsgView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        elapsedMsgView.setPadding(0, dp(8), 0, 0);
         card.addView(elapsedMsgView);
 
         return card;
     }
 
+    private View buildMatrixCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(cardDrawable(dp(18), SURFACE, BORDER));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, 0, 0, dp(10));
+
+        TextView title = new TextView(this);
+        title.setText("2027 IN DOTS");
+        title.setTextColor(TEXT_MUTED);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setLetterSpacing(0.16f);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView legend = new TextView(this);
+        legend.setText("● Today   ● Festival");
+        legend.setTextColor(TEXT_MUTED);
+        legend.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        head.addView(legend);
+        card.addView(head);
+
+        yearMatrix = new YearMatrixView(this);
+        yearMatrix.setAccentColor(theme.accent);
+        yearMatrix.setToday(FestivalData.todayIST());
+        yearMatrix.setOnDaySelectedListener((date, fest) -> {
+            String text = date.format(FEST_HERO_FMT) + (fest != null ? "  ·  " + fest : "");
+            matrixCaption.setText(text);
+            matrixCaption.setTextColor(fest != null ? AMBER : TEXT_SECONDARY);
+        });
+        card.addView(yearMatrix, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        matrixCaption = new TextView(this);
+        matrixCaption.setText("Tap any dot to inspect its date & festival");
+        matrixCaption.setTextColor(TEXT_MUTED);
+        matrixCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        matrixCaption.setPadding(0, dp(8), 0, 0);
+        card.addView(matrixCaption);
+
+        return card;
+    }
+
+    private View buildMilestonesCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(cardDrawable(dp(18), SURFACE, BORDER));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, 0, 0, dp(10));
+
+        TextView title = new TextView(this);
+        title.setText("MY MILESTONES");
+        title.setTextColor(TEXT_MUTED);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setLetterSpacing(0.16f);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView addBtn = new TextView(this);
+        addBtn.setText("+ Add");
+        addBtn.setTextColor(theme.accent);
+        addBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        addBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        addBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        addBtn.setBackground(pillDrawable(AMOLED_BLACK, BORDER_STRONG, 1));
+        addBtn.setOnClickListener(v -> showAddMilestoneDialog());
+        head.addView(addBtn);
+        card.addView(head);
+
+        milestoneContainer = new LinearLayout(this);
+        milestoneContainer.setOrientation(LinearLayout.VERTICAL);
+        card.addView(milestoneContainer);
+        return card;
+    }
+
+    private void showAddMilestoneDialog() {
+        final EditText input = new EditText(this);
+        input.setHint("e.g. Birthday, Exam, Trip");
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(Color.GRAY);
+        int pad = dp(18);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(pad, dp(8), pad, 0);
+        wrap.addView(input);
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("New Milestone")
+                .setView(wrap)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Pick Date", (d, w) -> {
+                    String title = input.getText().toString().trim();
+                    if (title.isEmpty()) {
+                        Toast.makeText(this, "Enter a name first", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Calendar cal = Calendar.getInstance();
+                    new DatePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert,
+                            (picker, y, m, day) -> {
+                                MilestoneStore.add(this, title, LocalDate.of(y, m + 1, day));
+                                renderMilestones();
+                                Toast.makeText(this, "Milestone added", Toast.LENGTH_SHORT).show();
+                            },
+                            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
+                }).show();
+    }
+
+    private void renderMilestones() {
+        milestoneContainer.removeAllViews();
+        List<MilestoneStore.Milestone> items = MilestoneStore.load(this);
+        if (items.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("Add a personal countdown like a birthday, trip, or exam.");
+            empty.setTextColor(TEXT_MUTED);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            milestoneContainer.addView(empty);
+            return;
+        }
+
+        LocalDate today = LocalDate.now();
+        for (int i = 0; i < items.size(); i++) {
+            final MilestoneStore.Milestone m = items.get(i);
+            long diff = ChronoUnit.DAYS.between(today, m.date);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            row.setBackground(cardDrawable(dp(10), SURFACE_ALT, BORDER));
+            row.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(m.title)
+                    .setMessage("Remove this milestone?")
+                    .setNegativeButton("Keep", null)
+                    .setPositiveButton("Delete", (d, w) -> {
+                        MilestoneStore.remove(this, m.id);
+                        renderMilestones();
+                    }).show());
+
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+
+            TextView name = new TextView(this);
+            name.setText(m.title);
+            name.setTextColor(TEXT_PRIMARY);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            left.addView(name);
+
+            TextView dt = new TextView(this);
+            dt.setText(m.date.format(FEST_ROW_FMT));
+            dt.setTextColor(TEXT_MUTED);
+            dt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            left.addView(dt);
+            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView badge = new TextView(this);
+            if (diff == 0) {
+                badge.setText("TODAY");
+                badge.setTextColor(AMBER);
+            } else if (diff > 0) {
+                badge.setText(diff + "d left");
+                badge.setTextColor(theme.accent);
+            } else {
+                badge.setText(Math.abs(diff) + "d ago");
+                badge.setTextColor(TEXT_MUTED);
+            }
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            badge.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            row.addView(badge);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i < items.size() - 1) lp.bottomMargin = dp(6);
+            milestoneContainer.addView(row, lp);
+        }
+    }
+
     private View buildFestivalCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
         card.setBackground(cardDrawable(dp(18), SURFACE, BORDER));
 
         LinearLayout head = new LinearLayout(this);
@@ -563,7 +933,7 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.label_festivals);
         title.setTextColor(TEXT_MUTED);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setLetterSpacing(0.16f);
         head.addView(title);
@@ -605,47 +975,42 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         listLp.topMargin = dp(8);
         card.addView(upcomingList, listLp);
-
         upcomingToggle.setOnClickListener(v -> toggleUpcoming());
 
-        // Festival notification toggle row
         notifToggleRow = new LinearLayout(this);
         notifToggleRow.setOrientation(LinearLayout.HORIZONTAL);
         notifToggleRow.setGravity(Gravity.CENTER_VERTICAL);
-        notifToggleRow.setPadding(dp(12), dp(11), dp(12), dp(11));
+        notifToggleRow.setPadding(dp(12), dp(10), dp(12), dp(10));
         notifToggleRow.setBackground(cardDrawable(dp(11), SURFACE_ALT, BORDER));
 
         notifRowIcon = new ImageView(this);
         notifRowIcon.setImageResource(R.drawable.ic_bell_off);
-        LinearLayout.LayoutParams nIcLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        nIcLp.rightMargin = dp(10);
+        LinearLayout.LayoutParams nIcLp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        nIcLp.rightMargin = dp(9);
         notifToggleRow.addView(notifRowIcon, nIcLp);
 
         LinearLayout nTextCol = new LinearLayout(this);
         nTextCol.setOrientation(LinearLayout.VERTICAL);
-
         notifRowTitle = new TextView(this);
-        notifRowTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        notifRowTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         notifRowTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         nTextCol.addView(notifRowTitle);
-
         notifRowSub = new TextView(this);
-        notifRowSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        notifRowSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         notifRowSub.setTextColor(TEXT_MUTED);
         notifRowSub.setPadding(0, dp(1), 0, 0);
         nTextCol.addView(notifRowSub);
-
         notifToggleRow.addView(nTextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         notifRowPill = new TextView(this);
-        notifRowPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        notifRowPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         notifRowPill.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         notifRowPill.setPadding(dp(10), dp(4), dp(10), dp(4));
         notifToggleRow.addView(notifRowPill);
 
         LinearLayout.LayoutParams ntLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ntLp.topMargin = dp(10);
+        ntLp.topMargin = dp(9);
         card.addView(notifToggleRow, ntLp);
 
         notifToggleRow.setOnClickListener(v -> toggleNotifications());
@@ -664,14 +1029,13 @@ public final class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(2), dp(6), dp(2), dp(8));
 
-        // Left side: very small Update & GitHub controls
         LinearLayout leftActions = new LinearLayout(this);
         leftActions.setOrientation(LinearLayout.HORIZONTAL);
         leftActions.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout updateLink = smallFooterAction(R.drawable.ic_download, R.string.footer_update);
         updateLink.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            TickFeedback.tap(v);
             AppUpdater.checkForUpdate(this, true);
         });
         leftActions.addView(updateLink);
@@ -689,7 +1053,7 @@ public final class MainActivity extends Activity {
 
         bar.addView(leftActions, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Right side: static "Built by ProFessor" (no underline, not clickable)
+        // Static "Built by ProFessor" — no underline, not clickable
         TextView credit = new TextView(this);
         String prefix = "Built by ";
         String author = getString(R.string.author_name);
@@ -702,7 +1066,6 @@ public final class MainActivity extends Activity {
         credit.setFocusable(false);
         bar.addView(credit, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         return bar;
     }
 
@@ -728,8 +1091,22 @@ public final class MainActivity extends Activity {
         return item;
     }
 
+    private void applyAccentTheme() {
+        syncAccentDots();
+        syncTzButtons();
+        syncSoundPill();
+        syncNotificationUI();
+        yearRing.setAccentColors(theme.accent, theme.accentSoft);
+        heroClockView.setTextColor(theme.accentSoft);
+        elapsedPctView.setTextColor(theme.accent);
+        elapsedBar.setColors(theme.accent, TEXT_PRIMARY);
+        yearMatrix.setAccentColor(theme.accent);
+        renderFestivals();
+        renderMilestones();
+    }
+
     private void performRefresh() {
-        refreshIcon.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        TickFeedback.tap(refreshIcon);
         refreshSpinDeg += 360f;
         refreshIcon.animate()
                 .rotation(refreshSpinDeg)
@@ -737,28 +1114,22 @@ public final class MainActivity extends Activity {
                 .setInterpolator(new OvershootInterpolator(1.1f))
                 .start();
 
-        // Force fresh recalculation & replay animations
         lastValues.clear();
         lastFestivalDate = null;
         updateAll();
+        renderMilestones();
         yearRing.replaySweep();
         elapsedBar.replay();
+        CountdownWidgetProvider.refreshAll(this);
 
         for (int i = 0; i < statCards.length; i++) {
             View c = statCards[i];
             c.setScaleX(0.95f);
             c.setScaleY(0.95f);
             c.setAlpha(0.65f);
-            c.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .alpha(1f)
-                    .setDuration(320L)
-                    .setStartDelay(i * 45L)
-                    .setInterpolator(new DecelerateInterpolator(2f))
-                    .start();
+            c.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300L)
+                    .setStartDelay(i * 40L).setInterpolator(new DecelerateInterpolator(2f)).start();
         }
-
         Toast.makeText(this, R.string.toast_refreshed, Toast.LENGTH_SHORT).show();
     }
 
@@ -767,14 +1138,9 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < entranceViews.size(); i++) {
             View v = entranceViews.get(i);
             v.setAlpha(0f);
-            v.setTranslationY(dp(18));
-            v.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setDuration(560L)
-                    .setStartDelay(i * 50L)
-                    .setInterpolator(ease)
-                    .start();
+            v.setTranslationY(dp(16));
+            v.animate().alpha(1f).translationY(0f).setDuration(520L)
+                    .setStartDelay(i * 38L).setInterpolator(ease).start();
         }
     }
 
@@ -801,6 +1167,11 @@ public final class MainActivity extends Activity {
     private void updateCountdown() {
         ZoneId localZone = ZoneId.systemDefault();
         ZonedDateTime now = ZonedDateTime.now(localZone);
+        if (lastMinute != -1 && lastMinute != now.getMinute()) {
+            TickFeedback.subtleTick(this);
+        }
+        lastMinute = now.getMinute();
+
         ZonedDateTime startYear = LocalDateTime.of(2027, 1, 1, 0, 0, 0).atZone(localZone);
         ZonedDateTime targetYear = LocalDateTime.of(2028, 1, 1, 0, 0, 0).atZone(localZone);
 
@@ -824,11 +1195,9 @@ public final class MainActivity extends Activity {
             heroClockView.setTextColor(GREEN);
             heroPctView.setText("100.0000% COMPLETE");
             heroSubMsg.setText(R.string.happy_new_year_sub);
-            heroSubMsg.setTextColor(TEXT_SECONDARY);
             statVals[0].setText("0");
             statVals[1].setText("0");
             statVals[2].setText("0");
-
             if (!fireworksLaunched) {
                 fireworksLaunched = true;
                 confettiOverlay.launch(5200L);
@@ -845,7 +1214,7 @@ public final class MainActivity extends Activity {
             heroDaysView.setTextColor(TEXT_PRIMARY);
             animateText("days", heroDaysView, String.format(Locale.US, "%02d", days));
 
-            heroClockView.setTextColor(ACCENT_SOFT);
+            heroClockView.setTextColor(theme.accentSoft);
             heroClockView.setText(String.format(Locale.US, "%02d : %02d : %02d", hours, minutes, seconds));
             heroPctView.setText(String.format(Locale.US, "%.4f%% LEFT", pctLeft));
             heroSubMsg.setText(formatHumanTime(days, hours, minutes, seconds) + " until 2028");
@@ -865,6 +1234,7 @@ public final class MainActivity extends Activity {
         LocalDate todayIST = FestivalData.todayIST();
         if (!todayIST.equals(lastFestivalDate)) {
             lastFestivalDate = todayIST;
+            yearMatrix.setToday(todayIST);
             renderFestivals();
         }
     }
@@ -877,13 +1247,8 @@ public final class MainActivity extends Activity {
         tv.setAlpha(0.35f);
         tv.setScaleX(0.94f);
         tv.setScaleY(0.94f);
-        tv.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(280L)
-                .setInterpolator(new DecelerateInterpolator(2.2f))
-                .start();
+        tv.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260L)
+                .setInterpolator(new DecelerateInterpolator(2.2f)).start();
     }
 
     private void renderFestivals() {
@@ -895,7 +1260,7 @@ public final class MainActivity extends Activity {
             TextView empty = new TextView(this);
             empty.setText(R.string.no_upcoming_title);
             empty.setTextColor(TEXT_PRIMARY);
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
             festivalHero.addView(empty);
             upcomingToggleLabel.setText(R.string.no_upcoming);
             upcomingToggle.setEnabled(false);
@@ -914,7 +1279,7 @@ public final class MainActivity extends Activity {
         TextView name = new TextView(this);
         name.setText(next.festival.name);
         name.setTextColor(TEXT_PRIMARY);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         name.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         name.setLetterSpacing(-0.02f);
         info.addView(name);
@@ -922,7 +1287,7 @@ public final class MainActivity extends Activity {
         TextView date = new TextView(this);
         date.setText(next.festival.date.format(FEST_HERO_FMT));
         date.setTextColor(TEXT_SECONDARY);
-        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         date.setPadding(0, dp(3), 0, 0);
         info.addView(date);
 
@@ -930,7 +1295,7 @@ public final class MainActivity extends Activity {
             TextView reg = new TextView(this);
             reg.setText(next.festival.region);
             reg.setTextColor(TEXT_MUTED);
-            reg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            reg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
             reg.setPadding(0, dp(2), 0, 0);
             info.addView(reg);
         }
@@ -938,7 +1303,7 @@ public final class MainActivity extends Activity {
             TextView tent = new TextView(this);
             tent.setText(R.string.tentative_note);
             tent.setTextColor(AMBER);
-            tent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            tent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
             tent.setPadding(0, dp(3), 0, 0);
             info.addView(tent);
         }
@@ -947,10 +1312,10 @@ public final class MainActivity extends Activity {
         boolean isToday = next.diffDays == 0;
         TextView badge = new TextView(this);
         badge.setText(isToday ? "TODAY" : next.diffDays + "D LEFT");
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         badge.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         badge.setTextColor(isToday ? AMBER : GREEN);
-        badge.setPadding(dp(11), dp(6), dp(11), dp(6));
+        badge.setPadding(dp(10), dp(5), dp(10), dp(5));
         badge.setBackground(pillDrawable(
                 isToday ? Color.argb(30, 251, 191, 36) : Color.argb(26, 52, 211, 153),
                 isToday ? Color.argb(90, 251, 191, 36) : Color.argb(72, 52, 211, 153),
@@ -966,7 +1331,7 @@ public final class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            row.setPadding(dp(12), dp(9), dp(12), dp(9));
             row.setBackground(cardDrawable(dp(10), SURFACE_ALT, BORDER));
 
             LinearLayout left = new LinearLayout(this);
@@ -975,7 +1340,7 @@ public final class MainActivity extends Activity {
             TextView rName = new TextView(this);
             rName.setText(item.festival.name);
             rName.setTextColor(TEXT_PRIMARY);
-            rName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            rName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
             rName.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             left.addView(rName);
 
@@ -983,14 +1348,14 @@ public final class MainActivity extends Activity {
                 TextView rReg = new TextView(this);
                 rReg.setText(item.festival.region);
                 rReg.setTextColor(TEXT_MUTED);
-                rReg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+                rReg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
                 left.addView(rReg);
             }
             if (item.festival.tentative) {
                 TextView rTent = new TextView(this);
                 rTent.setText(R.string.tentative_note);
                 rTent.setTextColor(AMBER);
-                rTent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+                rTent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
                 left.addView(rTent);
             }
             row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -998,16 +1363,16 @@ public final class MainActivity extends Activity {
             TextView rDate = new TextView(this);
             rDate.setText(item.festival.date.format(FEST_ROW_FMT));
             rDate.setTextColor(TEXT_MUTED);
-            rDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            rDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
             LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dLp.rightMargin = dp(10);
+            dLp.rightMargin = dp(9);
             row.addView(rDate, dLp);
 
             TextView rDays = new TextView(this);
             rDays.setText(item.diffDays == 0 ? "TODAY" : item.diffDays + "d");
-            rDays.setTextColor(ACCENT);
-            rDays.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            rDays.setTextColor(theme.accent);
+            rDays.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
             rDays.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
             row.addView(rDays);
 
@@ -1022,7 +1387,6 @@ public final class MainActivity extends Activity {
         upcomingOpen = !upcomingOpen;
         upcomingToggleLabel.setText(upcomingOpen ? R.string.hide_upcoming : R.string.view_upcoming);
         upcomingChevron.animate().rotation(upcomingOpen ? 180f : 0f).setDuration(240L).start();
-
         if (upcomingOpen) {
             upcomingList.setAlpha(0f);
             upcomingList.setTranslationY(-dp(6));
@@ -1041,20 +1405,17 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleNotifications() {
-        notifToggleRow.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        boolean currentlyOn = FestivalNotifier.isEnabled(this);
-        if (currentlyOn) {
+        TickFeedback.tap(notifToggleRow);
+        if (FestivalNotifier.isEnabled(this)) {
             FestivalNotifier.setEnabled(this, false);
             syncNotificationUI();
             Toast.makeText(this, R.string.toast_notif_off, Toast.LENGTH_SHORT).show();
             return;
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !FestivalNotifier.hasPermission(this)) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIF);
             return;
         }
-
         enableFestivalNotifications();
     }
 
@@ -1078,11 +1439,11 @@ public final class MainActivity extends Activity {
         boolean on = FestivalNotifier.isEnabled(this) && FestivalNotifier.hasPermission(this);
         if (bellHeaderIcon != null) {
             bellHeaderIcon.setImageResource(on ? R.drawable.ic_bell : R.drawable.ic_bell_off);
-            bellHeaderIcon.setColorFilter(on ? ACCENT : TEXT_MUTED);
+            bellHeaderIcon.setColorFilter(on ? theme.accent : TEXT_MUTED);
         }
         if (notifRowIcon != null) {
             notifRowIcon.setImageResource(on ? R.drawable.ic_bell : R.drawable.ic_bell_off);
-            notifRowIcon.setColorFilter(on ? ACCENT : TEXT_MUTED);
+            notifRowIcon.setColorFilter(on ? theme.accent : TEXT_MUTED);
         }
         if (notifRowTitle != null) {
             notifRowTitle.setText(on ? R.string.notif_title_on : R.string.notif_title_off);
@@ -1095,8 +1456,8 @@ public final class MainActivity extends Activity {
             notifRowPill.setText(on ? "ON" : "OFF");
             notifRowPill.setTextColor(on ? AMOLED_BLACK : TEXT_MUTED);
             notifRowPill.setBackground(pillDrawable(
-                    on ? ACCENT : AMOLED_BLACK,
-                    on ? ACCENT : BORDER_STRONG,
+                    on ? theme.accent : AMOLED_BLACK,
+                    on ? theme.accent : BORDER_STRONG,
                     on ? 0 : 1));
         }
     }
@@ -1130,13 +1491,6 @@ public final class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, R.string.toast_copy_fail, Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private void openShareSheet() {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT, buildShareText());
-        startActivity(Intent.createChooser(send, getString(R.string.app_name)));
     }
 
     private void openUrl(String url) {
@@ -1202,6 +1556,7 @@ public final class MainActivity extends Activity {
         startLivePulse();
         handler.removeCallbacks(ticker);
         updateAll();
+        CountdownWidgetProvider.refreshAll(this);
         handler.postDelayed(ticker, 1000L);
     }
 

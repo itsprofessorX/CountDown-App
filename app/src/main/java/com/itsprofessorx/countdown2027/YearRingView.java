@@ -21,6 +21,8 @@ public final class YearRingView extends View {
     private float displayProgress = 0f;
     private float pulsePhase = 0f;
     private boolean celebrateMode = false;
+    private int accentColor = Color.parseColor("#38BDF8");
+    private int accentSoftColor = Color.parseColor("#7DD3FC");
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -69,6 +71,13 @@ public final class YearRingView extends View {
             pulsePhase = (float) a.getAnimatedValue();
             invalidate();
         });
+    }
+
+    public void setAccentColors(int accent, int accentSoft) {
+        this.accentColor = accent;
+        this.accentSoftColor = accentSoft;
+        rebuildShader();
+        invalidate();
     }
 
     public void setProgress(float fraction, boolean celebrate) {
@@ -125,7 +134,7 @@ public final class YearRingView extends View {
         float cy = h * 0.5f;
         int[] colors = celebrateMode
                 ? new int[]{Color.parseColor("#FDE68A"), Color.parseColor("#FBBF24"), Color.parseColor("#34D399"), Color.parseColor("#FDE68A")}
-                : new int[]{Color.parseColor("#38BDF8"), Color.parseColor("#7DD3FC"), Color.parseColor("#FFFFFF"), Color.parseColor("#38BDF8")};
+                : new int[]{accentColor, accentSoftColor, Color.WHITE, accentColor};
         arcPaint.setShader(new SweepGradient(cx, cy, colors, null));
     }
 
@@ -182,7 +191,7 @@ public final class YearRingView extends View {
         float tipY = cy + ringRadius * (float) Math.sin(tipAngle);
         float pulse = 0.5f + 0.5f * (float) Math.sin(pulsePhase);
 
-        int accent = celebrateMode ? Color.rgb(251, 191, 36) : Color.rgb(56, 189, 248);
+        int accent = celebrateMode ? Color.rgb(251, 191, 36) : accentColor;
         dotGlowPaint.setColor(Color.argb((int) (45 + pulse * 65), Color.red(accent), Color.green(accent), Color.blue(accent)));
         canvas.drawCircle(tipX, tipY, (7f + pulse * 4f) * dp, dotGlowPaint);
         canvas.drawCircle(tipX, tipY, 3.2f * dp, dotCorePaint);

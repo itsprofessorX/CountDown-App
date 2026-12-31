@@ -17,8 +17,8 @@ import android.view.animation.DecelerateInterpolator;
 public final class MinimalProgressBar extends View {
     private float target = 0f;
     private float display = 0f;
-    private final int startColor;
-    private final int endColor;
+    private int startColor;
+    private int endColor;
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -33,6 +33,15 @@ public final class MinimalProgressBar extends View {
         this.endColor = endColor;
         trackPaint.setColor(Color.parseColor("#18181F"));
         headPaint.setColor(Color.WHITE);
+    }
+
+    public void setColors(int startColor, int endColor) {
+        this.startColor = startColor;
+        this.endColor = endColor;
+        if (getWidth() > 0) {
+            fillPaint.setShader(new LinearGradient(0, 0, getWidth(), 0, startColor, endColor, Shader.TileMode.CLAMP));
+        }
+        invalidate();
     }
 
     public void setProgress(float fraction) {
