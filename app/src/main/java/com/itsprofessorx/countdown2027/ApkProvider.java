@@ -25,19 +25,26 @@ public final class ApkProvider extends ContentProvider {
             throw new FileNotFoundException("Invalid URI");
         }
         String name = uri.getLastPathSegment();
-        if (name == null || !name.endsWith(".apk") || name.contains("..") || name.contains("/")) {
+        boolean allowed = name != null
+                && !name.contains("..") && !name.contains("/")
+                && (name.endsWith(".apk") || name.endsWith(".png"));
+        if (!allowed) {
             throw new FileNotFoundException("Disallowed file");
         }
         File dir = new File(getContext().getCacheDir(), "updates");
         File file = new File(dir, name);
         if (!file.exists()) {
-            throw new FileNotFoundException("APK not found");
+            throw new FileNotFoundException("File not found");
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override
     public String getType(Uri uri) {
+        String name = uri != null ? uri.getLastPathSegment() : null;
+        if (name != null && name.endsWith(".png")) {
+            return "image/png";
+        }
         return "application/vnd.android.package-archive";
     }
 

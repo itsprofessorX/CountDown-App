@@ -191,6 +191,24 @@ public final class FestivalData {
         return list;
     }
 
+    public static String getFestivalNameOn(LocalDate date) {
+        StringBuilder sb = new StringBuilder();
+        for (Festival fest : ALL) {
+            if (fest.date.equals(date)) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(fest.name);
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    public static boolean hasFestivalOn(LocalDate date) {
+        for (Festival fest : ALL) {
+            if (fest.date.equals(date)) return true;
+        }
+        return false;
+    }
+
     private FestivalData() {
     }
 }
