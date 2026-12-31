@@ -23,7 +23,6 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.UnderlineSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -153,6 +152,7 @@ public final class MainActivity extends Activity {
         buildUI();
         updateAll();
         playEntrance();
+        AppUpdater.checkForUpdate(this, false);
     }
 
     private void configureAmoledWindow() {
@@ -659,49 +659,73 @@ public final class MainActivity extends Activity {
     }
 
     private View buildFooter() {
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setGravity(Gravity.CENTER_HORIZONTAL);
-        wrap.setPadding(0, dp(2), 0, dp(6));
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(2), dp(6), dp(2), dp(8));
 
-        LinearLayout tgBtn = new LinearLayout(this);
-        tgBtn.setOrientation(LinearLayout.HORIZONTAL);
-        tgBtn.setGravity(Gravity.CENTER);
-        tgBtn.setPadding(dp(20), dp(11), dp(22), dp(11));
-        tgBtn.setBackground(pillDrawable(SURFACE_ALT, BORDER_STRONG, 1));
+        // Left side: very small Update & GitHub controls
+        LinearLayout leftActions = new LinearLayout(this);
+        leftActions.setOrientation(LinearLayout.HORIZONTAL);
+        leftActions.setGravity(Gravity.CENTER_VERTICAL);
 
-        ImageView tgIcon = new ImageView(this);
-        tgIcon.setImageResource(R.drawable.ic_telegram);
-        tgIcon.setColorFilter(ACCENT);
-        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        icLp.rightMargin = dp(8);
-        tgBtn.addView(tgIcon, icLp);
+        LinearLayout updateLink = smallFooterAction(R.drawable.ic_download, R.string.footer_update);
+        updateLink.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            AppUpdater.checkForUpdate(this, true);
+        });
+        leftActions.addView(updateLink);
 
-        TextView tgText = new TextView(this);
-        tgText.setText(R.string.cta_telegram);
-        tgText.setTextColor(TEXT_PRIMARY);
-        tgText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        tgText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        tgBtn.addView(tgText);
+        TextView dot = new TextView(this);
+        dot.setText("·");
+        dot.setTextColor(TEXT_MUTED);
+        dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        dot.setPadding(dp(8), 0, dp(8), 0);
+        leftActions.addView(dot);
 
-        tgBtn.setOnClickListener(v -> openUrl(getString(R.string.telegram_url)));
-        wrap.addView(tgBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout githubLink = smallFooterAction(R.drawable.ic_github, R.string.footer_github);
+        githubLink.setOnClickListener(v -> openUrl(getString(R.string.github_url)));
+        leftActions.addView(githubLink);
 
+        bar.addView(leftActions, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // Right side: static "Built by ProFessor" (no underline, not clickable)
         TextView credit = new TextView(this);
         String prefix = "Built by ";
         String author = getString(R.string.author_name);
         SpannableString ss = new SpannableString(prefix + author);
         ss.setSpan(new ForegroundColorSpan(TEXT_MUTED), 0, prefix.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ss.setSpan(new ForegroundColorSpan(TEXT_PRIMARY), prefix.length(), ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ss.setSpan(new UnderlineSpan(), prefix.length(), ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ss.setSpan(new ForegroundColorSpan(TEXT_SECONDARY), prefix.length(), ss.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         credit.setText(ss);
-        credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        credit.setPadding(0, dp(12), 0, 0);
-        credit.setOnClickListener(v -> openUrl(getString(R.string.author_url)));
-        wrap.addView(credit);
+        credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        credit.setClickable(false);
+        credit.setFocusable(false);
+        bar.addView(credit, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        return wrap;
+        return bar;
+    }
+
+    private LinearLayout smallFooterAction(int iconRes, int labelRes) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.HORIZONTAL);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(0, dp(4), 0, dp(4));
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(TEXT_SECONDARY);
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(12), dp(12));
+        icLp.rightMargin = dp(4);
+        item.addView(icon, icLp);
+
+        TextView label = new TextView(this);
+        label.setText(labelRes);
+        label.setTextColor(TEXT_SECONDARY);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        item.addView(label);
+        return item;
     }
 
     private void performRefresh() {
