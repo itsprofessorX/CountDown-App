@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Countdown 2027</string>
+    <string name="app_name">Countdown 2028</string>
     <string name="eyebrow_live">LIVE</string>
-    <string name="title_brand">Countdown 2027</string>
+    <string name="title_brand">Countdown 2028</string>
     <string name="label_days_left">DAYS LEFT</string>
-    <string name="label_elapsed">2026 ELAPSED</string>
+    <string name="label_elapsed">2027 ELAPSED</string>
     <string name="label_festivals">NEXT FESTIVAL</string>
     <string name="stat_weeks">WEEKS</string>
     <string name="stat_weekends">WEEKENDS</string>
@@ -16,11 +16,21 @@
     <string name="no_upcoming">No upcoming festivals</string>
     <string name="no_upcoming_title">No upcoming festivals listed</string>
     <string name="tentative_note">Tentative · subject to moon sighting</string>
+    <string name="notif_title_on">Festival alerts ON</string>
+    <string name="notif_title_off">Festival alerts</string>
+    <string name="notif_sub_on">Daily check at 8:00 AM IST · hold to test</string>
+    <string name="notif_sub_off">Tap to get notified before &amp; on festivals</string>
+    <string name="notif_channel_name">Festival Reminders</string>
+    <string name="notif_channel_desc">Alerts on the morning of and day before upcoming festivals (IST)</string>
+    <string name="toast_notif_on">Festival notifications enabled</string>
+    <string name="toast_notif_off">Festival notifications disabled</string>
+    <string name="toast_notif_denied">Notification permission denied</string>
+    <string name="toast_notif_test">Test notification sent</string>
     <string name="cta_telegram">Telegram Bot</string>
     <string name="toast_refreshed">Synced &amp; refreshed</string>
     <string name="toast_copied">Countdown copied</string>
     <string name="toast_copy_fail">Unable to copy</string>
-    <string name="happy_new_year">HAPPY 2027</string>
+    <string name="happy_new_year">HAPPY 2028</string>
     <string name="happy_new_year_sub">A brand new year begins · tap ring to celebrate</string>
     <string name="telegram_url">https://t.me/days_left_count_Bot</string>
     <string name="author_url">https://itsprofessorx.com/</string>
