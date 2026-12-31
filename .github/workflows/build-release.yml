@@ -45,6 +45,13 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Cache signing keystore across builds (prevents "App not installed")
+        id: cache-ks
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: countdown2028-debug-keystore-v1
+
       - name: Decode release keystore (optional)
         id: keystore
         env:
@@ -55,8 +62,15 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No KEYSTORE_BASE64 secret found — building debug-signed installable release APK."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Using persistent cached keystore at ~/.android/debug.keystore for seamless in-app updates."
+            mkdir -p ~/.android
+            if [ ! -f ~/.android/debug.keystore ]; then
+              keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Countdown 2028,O=ProFessor,C=IN"
+            fi
+            echo "signed=cached" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Gradle 8.10.2
