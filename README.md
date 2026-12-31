@@ -18,7 +18,7 @@
 
 ---
 
-## Features (v3.0.0)
+## Features
 
 | Feature | What It Does |
 | --- | --- |
@@ -44,16 +44,6 @@
 
 ---
 
-## Download & Install
-Download the latest **`Countdown-2028-AMOLED.apk`** from the **[Releases page](https://github.com/itsprofessorX/CountDown-App/releases/latest)**.
-
-## Manual Build via GitHub Actions
-Builds run **only on manual trigger** (no duplicate auto-builds on push):
-1. Go to **Actions → Build & Release Android APK**
-2. Click **Run workflow** *(optionally enter a custom `tag`, or leave blank to use `v<versionName>` from `app/build.gradle.kts`)*
-3. Download the release APK straight from **Releases**.
-
----
 
 ## Why So Small?
 - **Pure Java 17 + Android Framework SDK** (no Kotlin stdlib, no AndroidX/Material/Compose bloat, no WebView)
