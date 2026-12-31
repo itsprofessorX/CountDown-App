@@ -70,7 +70,7 @@ jobs:
         run: |
           SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           test -n "$SRC"
-          OUT="app/build/outputs/apk/release/2027-Countdown-AMOLED.apk"
+          OUT="app/build/outputs/apk/release/Countdown-2028-AMOLED.apk"
           cp "$SRC" "$OUT"
           SIZE=$(du -h "$OUT" | cut -f1)
           BYTES=$(stat -c%s "$OUT")
@@ -82,21 +82,21 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 2027-Countdown-AMOLED-APK
+          name: Countdown-2028-AMOLED-APK
           path: ${{ steps.apk.outputs.path }}
           retention-days: 30
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: 2027 Countdown AMOLED (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }})
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v2.0.{0}', github.run_number) }}
+          name: Countdown 2028 (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v2.0.{0}', github.run_number) }})
           body: |
-            ### 2027 Countdown — AMOLED Minimalist iOS-Glass Edition
-            - **APK File:** `2027-Countdown-AMOLED.apk`
+            ### Countdown 2028 — Modern Minimalist AMOLED Edition
+            - **APK File:** `Countdown-2028-AMOLED.apk`
             - **APK Size:** **${{ steps.apk.outputs.size }}** (${{ steps.apk.outputs.bytes }} bytes)
+            - **Features:** Pure `#000000` AMOLED UI, precision 2028 dial, animated Refresh button, **Festival Notifications** (8:00 AM IST daily alerts), IST/Local switcher, fireworks celebration.
             - **Android Support:** Android 8.0 (API 26) through Android 15 (API 35)
-            - **Zero external dependencies** — pure native hardware-accelerated UI & animations.
           files: ${{ steps.apk.outputs.path }}
           draft: false
           prerelease: false
