@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.os.Build;
 import android.widget.RemoteViews;
 
 import java.time.LocalDateTime;
@@ -55,6 +57,9 @@ public final class CountdownWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_pct, String.format(Locale.US, "%.1f%%", pctDone));
         views.setTextColor(R.id.widget_pct, theme.accent);
         views.setProgressBar(R.id.widget_progress, 1000, (int) Math.round(pctDone * 10.0), false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(theme.accent));
+        }
 
         List<FestivalData.UpcomingFestival> upcoming = FestivalData.getUpcoming(FestivalData.todayIST());
         if (!upcoming.isEmpty()) {

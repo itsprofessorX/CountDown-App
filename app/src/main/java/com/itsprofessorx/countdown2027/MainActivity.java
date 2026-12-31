@@ -133,9 +133,11 @@ public final class MainActivity extends Activity {
     private TextView elapsedMsgView;
 
     private YearMatrixView yearMatrix;
+    private TextView matrixLegend;
     private TextView matrixCaption;
 
     private LinearLayout milestoneContainer;
+    private TextView milestoneAddBtn;
 
     private LinearLayout festivalHero;
     private LinearLayout upcomingToggle;
@@ -748,11 +750,10 @@ public final class MainActivity extends Activity {
         title.setLetterSpacing(0.16f);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView legend = new TextView(this);
-        legend.setText("● Today   ● Festival");
-        legend.setTextColor(TEXT_MUTED);
-        legend.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        head.addView(legend);
+        matrixLegend = new TextView(this);
+        matrixLegend.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        head.addView(matrixLegend);
+        updateMatrixLegend();
         card.addView(head);
 
         yearMatrix = new YearMatrixView(this);
@@ -795,15 +796,15 @@ public final class MainActivity extends Activity {
         title.setLetterSpacing(0.16f);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView addBtn = new TextView(this);
-        addBtn.setText("+ Add");
-        addBtn.setTextColor(theme.accent);
-        addBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        addBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        addBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
-        addBtn.setBackground(pillDrawable(AMOLED_BLACK, BORDER_STRONG, 1));
-        addBtn.setOnClickListener(v -> showAddMilestoneDialog());
-        head.addView(addBtn);
+        milestoneAddBtn = new TextView(this);
+        milestoneAddBtn.setText("+ Add");
+        milestoneAddBtn.setTextColor(theme.accent);
+        milestoneAddBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        milestoneAddBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        milestoneAddBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        milestoneAddBtn.setBackground(pillDrawable(AMOLED_BLACK, BORDER_STRONG, 1));
+        milestoneAddBtn.setOnClickListener(v -> showAddMilestoneDialog());
+        head.addView(milestoneAddBtn);
         card.addView(head);
 
         milestoneContainer = new LinearLayout(this);
@@ -1091,16 +1092,34 @@ public final class MainActivity extends Activity {
         return item;
     }
 
+    private void updateMatrixLegend() {
+        if (matrixLegend == null) return;
+        String text = "● Today   ● Festival";
+        SpannableString ss = new SpannableString(text);
+        ss.setSpan(new ForegroundColorSpan(TEXT_MUTED), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ss.setSpan(new ForegroundColorSpan(theme.accent), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int festDot = text.lastIndexOf('●');
+        if (festDot >= 0) {
+            ss.setSpan(new ForegroundColorSpan(AMBER), festDot, festDot + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        matrixLegend.setText(ss);
+    }
+
     private void applyAccentTheme() {
         syncAccentDots();
         syncTzButtons();
         syncSoundPill();
         syncNotificationUI();
+        updateMatrixLegend();
         yearRing.setAccentColors(theme.accent, theme.accentSoft);
         heroClockView.setTextColor(theme.accentSoft);
         elapsedPctView.setTextColor(theme.accent);
         elapsedBar.setColors(theme.accent, TEXT_PRIMARY);
         yearMatrix.setAccentColor(theme.accent);
+        if (milestoneAddBtn != null) {
+            milestoneAddBtn.setTextColor(theme.accent);
+        }
+        updateCountdown();
         renderFestivals();
         renderMilestones();
     }
