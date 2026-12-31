@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure AMOLED minimalist home screen widget showing days left to 2028,
- * year progress bar, and the next upcoming festival.
+ * Premium box-to-box AMOLED home screen widget for Countdown 2028.
+ * One-tap opens the app cleanly.
  */
 public final class CountdownWidgetProvider extends AppWidgetProvider {
     @Override
@@ -49,13 +49,22 @@ public final class CountdownWidgetProvider extends AppWidgetProvider {
 
         long days = diffMs / 86_400_000L;
         long hours = (diffMs / 3_600_000L) % 24L;
+        long minutes = (diffMs / 60_000L) % 60L;
         double pctDone = (elapsedMs * 100.0) / totalMs;
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_countdown);
-        views.setTextViewText(R.id.widget_days,
-                diffMs <= 0L ? "HAPPY 2028!" : days + "d " + hours + "h left");
-        views.setTextViewText(R.id.widget_pct, String.format(Locale.US, "%.1f%%", pctDone));
+        if (diffMs <= 0L) {
+            views.setTextViewText(R.id.widget_days, "2028");
+            views.setTextViewText(R.id.widget_time, "NEW YEAR");
+            views.setTextViewText(R.id.widget_pct, "100%");
+        } else {
+            views.setTextViewText(R.id.widget_days, String.format(Locale.US, "%02d", days));
+            views.setTextViewText(R.id.widget_time, String.format(Locale.US, "%02dh %02dm", hours, minutes));
+            views.setTextViewText(R.id.widget_pct, String.format(Locale.US, "%.1f%%", pctDone));
+        }
+
         views.setTextColor(R.id.widget_pct, theme.accent);
+        views.setTextColor(R.id.widget_time, theme.accentSoft);
         views.setProgressBar(R.id.widget_progress, 1000, (int) Math.round(pctDone * 10.0), false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(theme.accent));
@@ -64,13 +73,15 @@ public final class CountdownWidgetProvider extends AppWidgetProvider {
         List<FestivalData.UpcomingFestival> upcoming = FestivalData.getUpcoming(FestivalData.todayIST());
         if (!upcoming.isEmpty()) {
             FestivalData.UpcomingFestival f = upcoming.get(0);
-            String when = f.diffDays == 0 ? "Today!" : "in " + f.diffDays + "d";
-            views.setTextViewText(R.id.widget_festival, "Next: " + f.festival.name + " · " + when);
+            views.setTextViewText(R.id.widget_festival, f.festival.name);
+            views.setTextViewText(R.id.widget_fest_days, f.diffDays == 0 ? "TODAY" : f.diffDays + "d");
         } else {
             views.setTextViewText(R.id.widget_festival, "Countdown 2028");
+            views.setTextViewText(R.id.widget_fest_days, "LIVE");
         }
 
         Intent open = new Intent(context, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(
                 context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, pi);
