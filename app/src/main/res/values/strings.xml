@@ -26,13 +26,17 @@
     <string name="toast_notif_off">Festival notifications disabled</string>
     <string name="toast_notif_denied">Notification permission denied</string>
     <string name="toast_notif_test">Test notification sent</string>
-    <string name="cta_telegram">Telegram Bot</string>
+    <string name="footer_update">Update</string>
+    <string name="footer_github">GitHub</string>
+    <string name="github_url">https://github.com/itsprofessorX/CountDown</string>
+    <string name="toast_checking_update">Checking for updates…</string>
+    <string name="toast_up_to_date">Already on latest version</string>
+    <string name="toast_update_failed">Could not check for updates</string>
+    <string name="toast_downloading_update">Downloading update…</string>
     <string name="toast_refreshed">Synced &amp; refreshed</string>
     <string name="toast_copied">Countdown copied</string>
     <string name="toast_copy_fail">Unable to copy</string>
     <string name="happy_new_year">HAPPY 2028</string>
     <string name="happy_new_year_sub">A brand new year begins · tap ring to celebrate</string>
-    <string name="telegram_url">https://t.me/days_left_count_Bot</string>
-    <string name="author_url">https://itsprofessorx.com/</string>
     <string name="author_name">ProFessor</string>
 </resources>
