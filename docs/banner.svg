@@ -1,0 +1,70 @@
+<svg width="960" height="280" viewBox="0 0 960 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <style>
+      .spin { transform-origin: 185px 140px; animation: rot 16s linear infinite; }
+      .pulse { transform-origin: 318px 66px; animation: pl 2s ease-in-out infinite; }
+      .fade-dot { animation: tw 3.2s ease-in-out infinite; }
+      @keyframes rot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes pl { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+      @keyframes tw { 0%,100% { opacity: 0.2; } 50% { opacity: 0.9; } }
+    </style>
+  </defs>
+
+  <!-- True AMOLED Black Canvas -->
+  <rect width="960" height="280" rx="22" fill="#000000"/>
+  <rect x="0.75" y="0.75" width="958.5" height="278.5" rx="21.25" stroke="#1F1F28" stroke-width="1.5"/>
+
+  <!-- Subtle Glow -->
+  <circle cx="185" cy="140" r="140" fill="url(#glow)"/>
+
+  <!-- Precision Dial Track -->
+  <circle cx="185" cy="140" r="78" stroke="#18181F" stroke-width="7"/>
+
+  <!-- Rotating Minimal Arc -->
+  <g class="spin">
+    <path d="M185 62 A78 78 0 1 1 116 178" stroke="url(#arcGrad)" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="185" cy="62" r="5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Center 28 Monogram -->
+  <text x="185" y="155" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="48" font-weight="700" letter-spacing="-2">28</text>
+  <text x="185" y="182" text-anchor="middle" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" letter-spacing="3">AMOLED</text>
+
+  <!-- Live Status Eyebrow -->
+  <circle class="pulse" cx="318" cy="66" r="4.5" fill="#34D399"/>
+  <text x="332" y="70" fill="#71717A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" letter-spacing="2.8">LIVE ANDROID CHRONOMETER</text>
+
+  <!-- Headline -->
+  <text x="314" y="132" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.5">Countdown 2028</text>
+
+  <!-- Subtitle -->
+  <text x="316" y="168" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="400">Pure #000000 AMOLED · Zero Dependencies · Ultra-Small APK</text>
+
+  <!-- Feature Pills -->
+  <rect x="316" y="194" width="112" height="28" rx="14" fill="#0D0D12" stroke="#262630"/>
+  <text x="372" y="212" text-anchor="middle" fill="#E4E4E7" font-family="ui-monospace, monospace" font-size="11" font-weight="600">365-Dot Grid</text>
+
+  <rect x="438" y="194" width="104" height="28" rx="14" fill="#0D0D12" stroke="#262630"/>
+  <text x="490" y="212" text-anchor="middle" fill="#E4E4E7" font-family="ui-monospace, monospace" font-size="11" font-weight="600">Zen Clock</text>
+
+  <rect x="552" y="194" width="114" height="28" rx="14" fill="#0D0D12" stroke="#262630"/>
+  <text x="609" y="212" text-anchor="middle" fill="#E4E4E7" font-family="ui-monospace, monospace" font-size="11" font-weight="600">Home Widget</text>
+
+  <rect x="676" y="194" width="124" height="28" rx="14" fill="#0D0D12" stroke="#262630"/>
+  <text x="738" y="212" text-anchor="middle" fill="#E4E4E7" font-family="ui-monospace, monospace" font-size="11" font-weight="600">Auto-Updater</text>
+
+  <!-- Decorative Accent Dots -->
+  <circle class="fade-dot" cx="876" cy="58" r="3" fill="#38BDF8"/>
+  <circle class="fade-dot" cx="904" cy="96" r="2" fill="#FBBF24" style="animation-delay:0.8s"/>
+  <circle class="fade-dot" cx="888" cy="142" r="2.5" fill="#34D399" style="animation-delay:1.6s"/>
+  <circle class="fade-dot" cx="912" cy="210" r="3" fill="#FFFFFF" style="animation-delay:2.2s"/>
+</svg>
