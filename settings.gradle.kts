@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Countdown2027"
+rootProject.name = "Countdown2028"
 include(":app")

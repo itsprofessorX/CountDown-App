@@ -1,9 +1,24 @@
+# Gradle & build outputs
 .gradle/
 build/
 app/build/
+.cxx/
+captures/
+
+# Local config & signing keys
 local.properties
 *.jks
 *.keystore
+
+# Packaged artifacts & temp release notes
+*.apk
+*.aab
+*.ap_
+*.idsig
+release_notes.md
+
+# IDE & OS files
 .idea/
 *.iml
 .DS_Store
+Thumbs.db

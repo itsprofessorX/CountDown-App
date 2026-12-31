@@ -78,7 +78,7 @@ android {
     }
 }
 
-// Intentionally ZERO external dependencies for an ultra-small (~60-120 KB) APK
-// with native hardware-accelerated AMOLED glassmorphism & 60/120fps animations.
+// Intentionally ZERO external dependencies for an ultra-small APK
+// with native hardware-accelerated AMOLED UI & 60/120fps animations.
 dependencies {
 }
